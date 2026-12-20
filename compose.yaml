@@ -1,0 +1,15 @@
+services:
+  web:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATA_MODE: demo
+      TRAIN_PROVIDER: demo
+      REQUIRE_REAL_EMAIL: ${REQUIRE_REAL_EMAIL:-false}
+    volumes:
+      - demo-data:/app/.data
+    init: true
+    restart: unless-stopped
+volumes:
+  demo-data:
