@@ -11,7 +11,13 @@ import {
 import { findStation } from "./stations";
 import { journeyPath, type JourneyPath } from "./route-path";
 import { istDate } from "./provider-date";
-import { time, dateLabel, statusLabel } from "./format";
+import { time, dateLabel } from "./format";
+import {
+  FACTS,
+  journeyFacts,
+  misreadsNotStarted,
+  statusReply,
+} from "./assistant-facts";
 import type { Journey } from "./types";
 
 export type ResolvedStation = { code: string; name: string };
@@ -127,43 +133,6 @@ const modelReply = z.object({
   time: nullableText,
 });
 
-const FACTS = `Fog Mode facts. Spare time = second train's departure − first train's arrival − transfer time. Transfer time = the traveller's walking time + personal buffer + 5 minutes when platforms differ (8 when unknown). Checked every 5 minutes. Statuses: "Looking good" = 10 or more minutes spare. "Tight" = 0 to 9 minutes spare; shown in the app, never emailed. "At risk" = negative spare time (the gap is shorter than the transfer time), and an email needs two separate updates agreeing, or departure within 10 minutes. "Waiting for updates" = live data missing or older than 8 minutes; never guessed as on time. "Not started" = live checks begin 10 minutes before the first train. Emails only if alerts are on, at most one per status every 15 minutes, plus one all-clear if things recover. Plan B = later trains from the interchange that the live station board shows running and that leave after the transfer time.`;
-
-function journeyFacts(journeys: Journey[] | null) {
-  if (!journeys) return "none (the visitor is signed out)";
-  const active = journeys.filter((j) => j.active).slice(0, 5);
-  if (!active.length) return "none (no journeys are being tracked)";
-  return JSON.stringify(
-    active.map((j) => ({
-      id: j.id,
-      route: `${j.leg1.from} → ${j.leg2.to}, change at ${j.leg1.to}`,
-      date: dateLabel(j.leg1.departureAt),
-      train1: `${j.leg1.number} ${j.leg1.name}, scheduled ${time(j.leg1.departureAt)}–${time(j.leg1.arrivalAt)}, expected arrival ${time(j.first.arrivalAt)}${j.first.platform ? `, platform ${j.first.platform}` : ""}`,
-      train2: `${j.leg2.number} ${j.leg2.name}, departs ${time(j.second.departureAt)}${j.second.platform ? `, platform ${j.second.platform}` : ""}`,
-      status: statusLabel[j.decision.status],
-      spareTime:
-        j.decision.marginMinutes === null
-          ? "unknown"
-          : j.decision.marginMinutes >= 0
-            ? `${j.decision.marginMinutes} minutes spare`
-            : `${-j.decision.marginMinutes} minutes short`,
-      transferNeeded: j.decision.transferMax,
-      dataIsStale: j.decision.stale,
-      notStarted: Boolean(j.decision.pending),
-      reason: j.decision.reason,
-      planB: j.alternatives
-        .filter((a) => a.verified)
-        .slice(0, 3)
-        .map(
-          (a) =>
-            `${a.number} at ${time(a.departureAt)}${a.platform ? `, platform ${a.platform}` : ""}`,
-        ),
-      alertsOn: j.alertsEnabled,
-      checkedAt: time(j.decision.evaluatedAt),
-    })),
-  ).slice(0, 6000);
-}
-
 async function aiInterpret(
   text: string,
   journeys: Journey[] | null,
@@ -180,11 +149,11 @@ Reply with one JSON object only, using exactly these keys:
 {"intent":"plan"|"status"|"explain"|"other","reply":string,"from":string|null,"via":string|null,"to":string|null,"viaSuggested":boolean,"date":"YYYY-MM-DD"|null,"time":"HH:MM"|null}
 Rules:
 - "plan": the traveller wants to go somewhere or find trains. Give from, via (the station where they change trains) and to as English station names, e.g. "Pune", "Kalyan", "Nashik Road". If they did not name a change station, choose a common interchange on the way and set viaSuggested to true; if nothing sensible exists, use null. Turn today/aaj, tomorrow and day after/parso into dates; in Hindi and Hinglish travel plans "kal" means tomorrow. Only dates from today to 6 days ahead, otherwise null. Do not repeat the date in the reply; the app shows it.
-- "status": questions about their tracked journeys. Use ONLY the JOURNEYS data. Mention the status, the minutes to spare or short, and when at risk the first Plan B train with its time and platform. Never invent times, delays, platforms or trains. If data is stale, missing or the journey has not started, say so plainly. If there are no journeys, say that nothing is being tracked.
+- "status": questions about their tracked journeys. Use ONLY the JOURNEYS data. Mention the status, the minutes to spare or short, and when at risk the first Plan B train with its time and platform. Never invent times, delays, platforms or trains. If notStarted is true, say the journey has not started yet, when the first train leaves and when live checks begin; never call it stale or missing data. Only when dataIsStale is true, say the live updates are missing or out of date. If there are no journeys, say that nothing is being tracked.
 - "explain": how Fog Mode works. Use only these facts. ${FACTS}
 - "other": anything else. Briefly say you can plan a two-train journey or check a tracked one.
 - "reply": at most two short sentences of plain text, no markdown. Write in the same language and script the traveller used (English, Hindi or Hinglish).
-JOURNEYS: ${journeyFacts(journeys)}`;
+JOURNEYS: ${journeyFacts(journeys, now)}`;
   const fast = model().startsWith("openai/gpt-oss");
   const data = await groq(
     CHAT_URL,
@@ -217,14 +186,6 @@ JOURNEYS: ${journeyFacts(journeys)}`;
     date: parseDate(text, today) ?? withinWeek(parsed.date, today),
     time: parsed.time && /^\d{2}:\d{2}$/.test(parsed.time) ? parsed.time : null,
   };
-}
-
-function statusReply(journeys: Journey[] | null) {
-  const j = journeys?.find((x) => x.active);
-  if (!j) return "You are not tracking a journey right now.";
-  const head = `${j.leg1.from} → ${j.leg2.to}: ${statusLabel[j.decision.status]}.`;
-  const planB = j.alternatives.find((a) => a.verified);
-  return `${head} ${j.decision.reason}${planB && ["at-risk", "missed", "cancelled"].includes(j.decision.status) ? ` Next possible: ${planB.number} at ${time(planB.departureAt)}.` : ""}`;
 }
 
 async function resolve(
@@ -265,7 +226,9 @@ export async function answer(
     return {
       intent: "status",
       reply:
-        engine === "groq" && meaning.reply
+        engine === "groq" &&
+        meaning.reply &&
+        !misreadsNotStarted(meaning.reply, ctx.journeys)
           ? meaning.reply
           : statusReply(ctx.journeys),
       action: ctx.journeys

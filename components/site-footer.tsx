@@ -67,7 +67,10 @@ export function SiteFooter({
           title: "help",
           links: [
             { label: "FAQ", href: "#faq" },
-            { label: signedIn ? "Your journeys" : "Sign in", href: signedIn ? "/" : "/login" },
+            {
+              label: signedIn ? "Your journeys" : "Sign in",
+              href: signedIn ? "/" : "/login",
+            },
             { label: "Source", href: REPO },
           ],
           cta: { label: "ask.", href: "#main-content" },
