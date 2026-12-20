@@ -51,8 +51,34 @@ try {
       `${path} rendered the demo entry point in live mode`,
     );
   }
+  const home = await fetch(`${base}/`, { redirect: "manual" });
+  assert.equal(
+    home.status,
+    200,
+    "signed-out visitors should get the landing page at /",
+  );
+  const landing = await home.text();
+  assert.ok(
+    landing.includes("make your connection."),
+    "/ did not render the landing page",
+  );
+  assert.ok(
+    landing.includes('href="/signup"'),
+    "landing page is missing the sign-up link",
+  );
+  assert.ok(
+    !landing.includes("Try the demo"),
+    "landing page offered the demo in live mode",
+  );
+  // Workspace pages stream, so the sign-in redirect arrives in the page payload.
+  const alerts = await (await fetch(`${base}/alerts`)).text();
+  assert.ok(
+    alerts.includes("NEXT_REDIRECT;replace;/login") &&
+      !alerts.includes("make your connection."),
+    "signed-out workspace pages should still send visitors to sign in",
+  );
   console.log(
-    "Live auth pages render correctly at runtime; demo credentials stay out of AWS mode. No AWS API calls were made.",
+    "Live auth pages and the landing page render correctly at runtime; demo credentials stay out of AWS mode. No AWS API calls were made.",
   );
 } finally {
   server.kill("SIGTERM");

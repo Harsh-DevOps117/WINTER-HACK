@@ -2,11 +2,18 @@ export const dynamic = "force-dynamic";
 import { authMode } from "@/lib/auth-mode";
 import { Brand } from "@/components/brand";
 import { LoginForm } from "@/components/login-form";
+import Link from "next/link";
 export default function Page() {
   return (
     <main id="main-content" className="login-page">
       <div className="card login-card account-card">
-        <Brand />
+        <Link
+          href={authMode().demo ? "/welcome" : "/"}
+          className="auth-home-link"
+          aria-label="Fog Mode home"
+        >
+          <Brand />
+        </Link>
         <span className="eyebrow auth-eyebrow">
           YOUR JOURNEY. YOUR OWN SPACE.
         </span>

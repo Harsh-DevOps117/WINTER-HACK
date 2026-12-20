@@ -4469,3 +4469,8 @@ input[type="datetime-local"] {
   margin-top: 6px;
   color: #a0825c !important;
 }
+
+.auth-home-link {
+  display: inline-flex;
+  align-self: flex-start;
+}
