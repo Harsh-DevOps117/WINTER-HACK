@@ -1,0 +1,52 @@
+mock_provider "aws" {
+  mock_data "aws_caller_identity" { defaults = { account_id = "123456789012", arn = "arn:aws:iam::123456789012:user/test", user_id = "test" } }
+  mock_data "aws_partition" { defaults = { partition = "aws" } }
+}
+mock_provider "archive" {}
+run "safe_defaults" {
+  command = plan
+  assert {
+    condition     = aws_scheduler_schedule.monitor.state == "DISABLED"
+    error_message = "Monitoring must be explicitly enabled."
+  }
+  assert {
+    condition     = aws_dynamodb_table.journeys.deletion_protection_enabled && aws_cognito_user_pool.travellers.deletion_protection == "ACTIVE"
+    error_message = "Journey and identity data must be protected from accidental deletion."
+  }
+  assert {
+    condition     = length(aws_apprunner_service.web) == 0 && length(aws_sns_topic_subscription.email) == 0
+    error_message = "Default configuration must not launch a web instance or configure a shared customer recipient."
+  }
+  assert {
+    condition     = aws_dynamodb_table.journeys.stream_view_type == "NEW_IMAGE" && aws_cognito_user_group.admins.name == "admins"
+    error_message = "Durable notifications and a separately assigned admin group are required."
+  }
+  assert {
+    condition     = aws_cognito_user_pool_client.web.prevent_user_existence_errors == "ENABLED" && aws_cognito_user_pool_client.web.generate_secret == false
+    error_message = "The app must use the configured public Cognito client with enumeration protection."
+  }
+}
+run "user_delivery_does_not_require_an_operator_email" {
+  command = plan
+  variables { monitoring_enabled = true }
+  assert {
+    condition     = aws_scheduler_schedule.monitor.state == "ENABLED" && length(aws_sns_topic_subscription.email) == 0
+    error_message = "Travellers subscribe independently; operator email must not gate customer monitoring."
+  }
+  assert {
+    condition     = strcontains(aws_lambda_function.worker["notify"].environment[0].variables["SNS_USER_TOPIC_PREFIX"], "fog-mode-dev-user-") && !contains(keys(aws_lambda_function.worker["notify"].environment[0].variables), "SNS_TOPIC_ARN")
+    error_message = "The notification worker must have an isolated user topic prefix, with no global recipient fallback."
+  }
+}
+run "web_and_operations_configuration" {
+  command = plan
+  variables {
+    enable_web         = true
+    alert_email        = "operator@example.com"
+    monitoring_enabled = true
+  }
+  assert {
+    condition     = length(aws_apprunner_service.web) == 1 && length(aws_sns_topic_subscription.email) == 1 && endswith(aws_sns_topic.alerts.name, "-operations")
+    error_message = "Optional operator email must receive infrastructure alarms on the operations topic only."
+  }
+}

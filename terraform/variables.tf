@@ -1,0 +1,56 @@
+variable "region" {
+  type    = string
+  default = "ap-south-1"
+}
+variable "environment" {
+  type    = string
+  default = "dev"
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{1,15}$", var.environment))
+    error_message = "Use 2–16 lowercase letters, numbers or hyphens, starting with a letter."
+  }
+}
+variable "alert_email" {
+  type        = string
+  default     = ""
+  description = "Optional operations email for CloudWatch alarms only. Travellers opt in using their own verified accounts."
+  validation {
+    condition     = var.alert_email == "" || can(regex("^[^@ ]+@[^@ ]+\\.[^@ ]+$", var.alert_email))
+    error_message = "Supply a valid email address, or leave blank to create no subscription."
+  }
+}
+variable "monitoring_enabled" {
+  type        = bool
+  default     = false
+  description = "Enable only after configuring the RailKit SecureString, usage permissions, and paid REST access. Each traveller separately verifies and confirms their email."
+}
+variable "enable_web" {
+  type        = bool
+  default     = false
+  description = "Enable after pushing the production Next.js image to the ECR repository."
+}
+variable "web_image_tag" {
+  type        = string
+  default     = "v1"
+  description = "Immutable image tag already present in the ECR repository."
+}
+variable "protect_data" {
+  type        = bool
+  default     = true
+  description = "Enable DynamoDB deletion protection. Disable explicitly before intentional destruction."
+}
+variable "cognito_ses_source_arn" {
+  type        = string
+  default     = null
+  description = "Optional verified SES identity ARN for Cognito signup and recovery emails. Configure for production volumes; the default Cognito sender is quota-limited."
+}
+
+variable "expected_account_id" {
+  type        = string
+  default     = null
+  description = "Optional AWS account ID guard. Set this before deployment to prevent using a different browser/CLI account."
+  validation {
+    condition     = var.expected_account_id == null || can(regex("^[0-9]{12}$", var.expected_account_id))
+    error_message = "The expected AWS account ID must contain exactly 12 digits."
+  }
+}

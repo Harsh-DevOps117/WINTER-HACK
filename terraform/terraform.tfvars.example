@@ -1,0 +1,11 @@
+# Set to the account verified by aws sts get-caller-identity before applying.
+# expected_account_id = "123456789012"
+region             = "ap-south-1"
+environment        = "dev"
+# Optional operator email for infrastructure alarms; never receives traveller alerts.
+alert_email        = ""
+monitoring_enabled = false
+protect_data       = true
+# First apply with enable_web=false, build/push your image, then enable.
+enable_web         = false
+web_image_tag      = "v1"

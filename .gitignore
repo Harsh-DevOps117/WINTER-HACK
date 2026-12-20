@@ -1,0 +1,18 @@
+node_modules/
+.next/
+.data/
+dist/
+.env*
+!.env.example
+*.tsbuildinfo
+terraform/.terraform/
+terraform/*.tfstate*
+terraform/*.tfvars
+!terraform/terraform.tfvars.example
+test-results/
+playwright-report/
+terraform/tfplan*
+terraform/*.plan
+
+# Generated collaboration handoff archives
+/handoff/

@@ -1,0 +1,45 @@
+{
+  "name": "fog-mode",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 0.0.0.0",
+    "build": "next build && node scripts/prepare-standalone.mjs",
+    "start": "node scripts/start.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "build:worker": "node scripts/build-worker.mjs",
+    "check": "npm run typecheck && npm test && npm run build:worker && npm run build",
+    "test:e2e": "playwright test",
+    "format": "prettier --write app components lib worker tests scripts proxy.ts next.config.ts playwright.config.ts package.json tsconfig.json README.md",
+    "format:check": "prettier --check app components lib worker tests scripts proxy.ts next.config.ts playwright.config.ts package.json tsconfig.json README.md",
+    "test:runtime": "node scripts/check-auth-runtime.mjs",
+    "auth:check": "node scripts/check-aws-auth.mjs",
+    "start:live-local": "node scripts/start-live-local.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.1194.0",
+    "@aws-sdk/client-dynamodb": "^3.0.0",
+    "@aws-sdk/client-sns": "^3.0.0",
+    "@aws-sdk/client-ssm": "^3.0.0",
+    "@aws-sdk/lib-dynamodb": "^3.0.0",
+    "aws-jwt-verify": "^5.2.1",
+    "lucide-react": "^0.468.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.3",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}
