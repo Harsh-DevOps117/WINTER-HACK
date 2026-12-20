@@ -1,7 +1,7 @@
 output "table_name" { value = aws_dynamodb_table.journeys.name }
 output "sns_topic_arn" { value = aws_sns_topic.alerts.arn }
 output "ecr_repository_url" { value = aws_ecr_repository.web.repository_url }
-output "web_url" { value = var.enable_web ? "https://${aws_ecs_express_gateway_service.web[0].ingress_paths[0].endpoint}" : null }
+output "web_url" { value = var.enable_web ? aws_ecs_express_gateway_service.web[0].ingress_paths[0].endpoint : null }
 output "monitor_function" { value = aws_lambda_function.worker["monitor"].function_name }
 output "failure_queue_url" { value = aws_sqs_queue.failures.url }
 output "parameter_names" {
