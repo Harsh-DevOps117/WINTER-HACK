@@ -79,10 +79,13 @@ margin = connecting departure estimate − first arrival estimate − conservati
 ```
 
 - Allowance = walking time + personal buffer + platform allowance. Different platforms add 5 minutes; unknown platform(s) add 8. Same platform adds zero. These are explicit product heuristics, not measured station walking times.
-- Both source timestamps must be valid and at most 8 minutes old. Missing timestamps, invalid forecasts, or future timestamps beyond 2 minutes make the connection uncertain. Fetch time never substitutes for an upstream observation timestamp.
+- The first train's arrival must have a valid source timestamp at most 8 minutes old. Missing timestamps, invalid forecasts, or future timestamps beyond 2 minutes make the connection uncertain. Fetch time never substitutes for an upstream observation timestamp.
+- A connecting train that has not reported at all yet (for example, one that starts at the interchange) is judged on its timetable departure, which is a conservative bound because trains do not leave early. The decision says so. A connecting-train report that has gone stale is never replaced by the timetable.
+- Before the first train starts, the journey is shown as not started, not as patchy data, and no missing-data alert is sent.
 - Scheduled-only times without an explicit forecast or delay never imply a live, on-time train.
 - A fresh margin below zero is **at risk**, zero to under 10 minutes is **tight**, and 10 or more is **looking good**. A past estimate without a confirmed departure is uncertain, not a confirmed missed connection.
-- Two distinct observations confirm risk. Repeated polling of identical data cannot manufacture confirmation. An at-risk departure within 10 minutes, a reported cancellation, or a freshly confirmed departure triggers immediately.
+- Two distinct observations confirm risk. Repeated polling of identical data cannot manufacture confirmation. An at-risk departure within 10 minutes, a reported cancellation, or a confirmed departure before the first train's reported arrival allowed time to change triggers immediately. A connecting train that departs after the traveller had their walking time to change is treated as a made connection, not a missed one.
+- After an at-risk or missing-data warning, one all-clear is sent when the connection recovers to looking good (or tight with at least 5 minutes to spare). A missing-data alert is not sent within 15 minutes of another warning.
 - Missing data alerts are limited to the 30 minutes before the last expected departure, with a 30-minute grace afterward. The same alert status has a 15-minute cooldown. Tight connections are displayed without generating risk emails.
 - Alternatives must be explicitly non-cancelled on the station board and leave enough time for the transfer. Missing cancellation information is unknown. Stale arrival data suppresses claims about feasible services.
 

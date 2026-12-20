@@ -23,12 +23,12 @@ const steps = [
   {
     icon: CloudFog,
     title: "Uncertainty stays visible.",
-    body: "An update more than 8 minutes old, a missing timestamp, or an invalid forecast means the connection is uncertain. We never turn missing information into an “on time” claim.",
+    body: "An update more than 8 minutes old, a missing timestamp, or an invalid forecast means the connection is uncertain. We never turn missing information into an “on time” claim. If your connecting train hasn’t reported yet, we use its timetable departure, because trains don’t leave early.",
   },
   {
     icon: Bell,
     title: "A heads-up when it matters.",
-    body: "Risk is confirmed by two distinct upstream observations. If departure is within 10 minutes, or a train is reported cancelled or departed, we alert immediately. The same warning has a 15-minute cooldown.",
+    body: "Risk is confirmed by two distinct upstream observations. If departure is within 10 minutes, a train is cancelled, or your connection leaves before you could change, we alert immediately. The same warning has a 15-minute cooldown, and when a warned connection recovers we send one all-clear.",
   },
   {
     icon: ShieldCheck,

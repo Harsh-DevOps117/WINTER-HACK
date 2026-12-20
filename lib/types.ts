@@ -33,6 +33,10 @@ export type Decision = {
   transferMin: number;
   transferMax: number;
   stale: boolean;
+  /** The connecting train has not reported yet, so its timetable departure was used. */
+  scheduleBased?: boolean;
+  /** The first train has not started and has no live data yet. */
+  pending?: boolean;
   reason: string;
   signature: string;
   evaluatedAt: string;

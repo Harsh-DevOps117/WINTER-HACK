@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Alert, Journey } from "./types";
 import { feasibleAlternatives } from "./risk";
 const label = {
-  safe: "Connection looking good",
+  safe: "Your connection is back on track",
   tight: "Your connection is tight",
   "at-risk": "Your connection is at risk",
   uncertain: "Train updates are patchy",
@@ -20,9 +20,15 @@ export function makeAlert(
     j.decision,
     now,
   )[0];
-  const nextText = next
-    ? ` Next possible service: ${next.number} ${next.name}, ${new Date(next.departureAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST. Check ticket eligibility and station information before boarding.`
-    : " No verified alternative is currently available. Check station information.";
+  // An all-clear needs no plan B; a warning always says whether one exists.
+  const recovery =
+    j.decision.status === "safe" || j.decision.status === "tight";
+  const nextText =
+    next && j.decision.status !== "safe"
+      ? ` Next possible service: ${next.number} ${next.name}, ${new Date(next.departureAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST. Check ticket eligibility and station information before boarding.`
+      : recovery
+        ? ""
+        : " No verified alternative is currently available. Check station information.";
   return {
     id: randomUUID(),
     journeyId: j.id,

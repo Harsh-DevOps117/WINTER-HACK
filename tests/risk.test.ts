@@ -7,6 +7,7 @@ import {
   feasibleAlternatives,
 } from "../lib/risk";
 import { demoJourney } from "../lib/demo";
+import { makeAlert } from "../lib/notifications";
 const now = new Date("2026-12-20T12:00:00Z");
 const at = (n: number) => new Date(now.getTime() + n * 60000).toISOString();
 const seed = () => demoJourney("test-owner", now);
@@ -34,12 +35,17 @@ test("old update means uncertain with no reassuring margin", () => {
   assert.equal(d.status, "uncertain");
   assert.equal(d.marginMinutes, null);
 });
-test("missing and invalid timestamps are uncertain", () => {
+test("missing and invalid first-train timestamps are uncertain", () => {
   for (const value of [null, "broken"]) {
     const j = seed();
-    j.second.updatedAt = value;
+    j.first.updatedAt = value;
     assert.equal(evaluate(j, now).status, "uncertain");
   }
+});
+test("an invalid connecting-train timestamp is uncertain", () => {
+  const j = seed();
+  j.second.updatedAt = "broken";
+  assert.equal(evaluate(j, now).status, "uncertain");
 });
 test("future upstream timestamps are rejected", () => {
   const j = seed();
@@ -160,4 +166,90 @@ test("recovery clears accumulated risk readings", () => {
   const result = advance(j, now);
   assert.equal(result.journey.riskReadings, 0);
   assert.equal(result.notify, false);
+});
+
+test("a connection the traveller made is not reported as missed", () => {
+  const j = seed();
+  j.first.arrivalAt = at(-20);
+  j.second.departureAt = at(-2);
+  j.second.departed = true;
+  const d = evaluate(j, now);
+  assert.equal(d.status, "safe");
+  assert.equal(d.marginMinutes, 8);
+  assert.equal(shouldAlert(j, d, now), false);
+});
+test("a connection that left before the traveller could change is missed", () => {
+  for (const arrival of [-1, 5]) {
+    const j = seed();
+    j.first.arrivalAt = at(arrival);
+    j.second.departureAt = at(-3);
+    j.second.departed = true;
+    const d = evaluate(j, now);
+    assert.equal(d.status, "missed");
+    assert.equal(shouldAlert(j, d, now), true);
+  }
+});
+test("a connecting train with no live report yet is judged on its timetable", () => {
+  const j = seed();
+  j.second.updatedAt = null;
+  j.second.departureAt = at(90); // a never-confirmed estimate is not trusted
+  const d = evaluate(j, now);
+  assert.equal(d.scheduleBased, true);
+  assert.equal(d.stale, false);
+  assert.equal(d.status, "at-risk");
+  assert.equal(d.marginMinutes, -9);
+  assert.match(d.reason, /timetable/);
+  j.first.arrivalAt = at(20);
+  assert.equal(evaluate(j, now).status, "safe");
+});
+test("a stale connecting-train report is not replaced by its timetable", () => {
+  const j = seed();
+  j.second.updatedAt = at(-20);
+  const d = evaluate(j, now);
+  assert.equal(d.scheduleBased, false);
+  assert.equal(d.status, "uncertain");
+});
+test("a journey that has not started is pending, without a patchy-data alert", () => {
+  const j = seed();
+  j.first.updatedAt = null;
+  j.first.departureAt = at(10);
+  j.second.departureAt = at(20);
+  const d = evaluate(j, now);
+  assert.equal(d.status, "uncertain");
+  assert.equal(d.pending, true);
+  assert.match(d.reason, /not started/);
+  assert.equal(shouldAlert(j, d, now), false);
+});
+test("an all-clear is sent once after a warning", () => {
+  const j = seed();
+  j.first.arrivalAt = at(10);
+  j.lastAlertStatus = "at-risk";
+  j.lastAlertAt = at(-5);
+  const first = advance(j, now);
+  assert.equal(first.notify, true);
+  assert.equal(first.journey.lastAlertStatus, "safe");
+  const alert = makeAlert(first.journey, false, now);
+  assert.equal(alert.title, "Your connection is back on track");
+  assert.doesNotMatch(alert.message, /No verified alternative/);
+  first.journey.first.updatedAt = at(0);
+  assert.equal(advance(first.journey, now).notify, false);
+});
+test("a connection hovering at the edge of tight does not trigger an all-clear", () => {
+  const j = seed();
+  j.first.arrivalAt = at(39); // 59 - 39 - 18 = 2 minutes to spare
+  j.lastAlertStatus = "at-risk";
+  j.lastAlertAt = at(-5);
+  const d = evaluate(j, now);
+  assert.equal(d.status, "tight");
+  assert.equal(shouldAlert(j, d, now), false);
+});
+test("a patchy-data alert is held back right after another warning", () => {
+  const j = seed();
+  j.first.updatedAt = at(-15);
+  j.second.departureAt = at(20);
+  j.lastAlertStatus = "at-risk";
+  j.lastAlertAt = at(-5);
+  assert.equal(shouldAlert(j, evaluate(j, now), now), false);
+  j.lastAlertAt = at(-16);
+  assert.equal(shouldAlert(j, evaluate(j, now), now), true);
 });

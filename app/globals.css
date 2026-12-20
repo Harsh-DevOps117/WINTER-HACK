@@ -1419,6 +1419,10 @@ main#main-content {
   background: #f0eaf9;
   color: #ac95c8;
 }
+.alert-icon.safe {
+  background: #e9f4ef;
+  color: #4a9a7d;
+}
 .alert-row > div {
   flex: 1;
 }
@@ -1632,6 +1636,10 @@ main#main-content {
   font-weight: 550;
   margin-bottom: 16px;
   color: #8d78a4;
+}
+/* The floated full-width legend otherwise squeezes the grid beside it to zero width. */
+.leg-fields .field-grid {
+  clear: both;
 }
 .field-grid {
   display: grid;

@@ -120,11 +120,13 @@ export function JourneyCard({
             </span>
           </div>
           <span className={`leg-status ${delay ? "delayed" : ""}`}>
-            {d.stale
-              ? "Awaiting data"
-              : delay
-                ? `+${delay} min`
-                : "On schedule"}
+            {d.pending
+              ? `Starts ${time(j.leg1.departureAt)}`
+              : d.stale
+                ? "Awaiting data"
+                : delay
+                  ? `+${delay} min`
+                  : "On schedule"}
           </span>
         </div>
         <div>
@@ -138,9 +140,11 @@ export function JourneyCard({
           <span className={`leg-status ${j.second.cancelled ? "delayed" : ""}`}>
             {j.second.cancelled
               ? "Cancelled"
-              : d.stale
-                ? "Awaiting data"
-                : `Departs ${time(j.second.departureAt)}`}
+              : j.second.updatedAt === null
+                ? `Timetable ${time(j.leg2.departureAt)}`
+                : d.stale
+                  ? "Awaiting data"
+                  : `Departs ${time(j.second.departureAt)}`}
           </span>
         </div>
       </div>
@@ -211,7 +215,9 @@ function Outlook({ journey: j }: { journey: Journey }) {
           </strong>
           <span>
             {d.marginMinutes === null
-              ? "Fresh data needed"
+              ? d.pending
+                ? "Journey not started"
+                : "Fresh data needed"
               : d.marginMinutes < 0
                 ? "short of a comfortable transfer"
                 : "to spare after transfer"}
@@ -233,9 +239,11 @@ function Outlook({ journey: j }: { journey: Journey }) {
         <p>
           {safe
             ? "Looking good. We’ll keep watching for changes."
-            : d.stale
-              ? "Updates are patchy. We’ll avoid giving you false certainty."
-              : "A close call. We’re watching for changes and checking your options."}
+            : d.pending
+              ? "Your journey hasn’t started yet. Live checks begin 10 minutes before your first train."
+              : d.stale
+                ? "Updates are patchy. We’ll avoid giving you false certainty."
+                : "A close call. We’re watching for changes and checking your options."}
         </p>
       </div>
     </section>
@@ -346,9 +354,11 @@ function Alternatives({
           <CloudFog size={25} />
           <p>No verified service to suggest yet.</p>
           <small>
-            {evaluate(j).stale
-              ? "We need fresh arrival data before suggesting a feasible train."
-              : "We’ll check again as the connection approaches."}
+            {evaluate(j).pending
+              ? "Plan B appears once your first train is running, from two hours before the connection."
+              : evaluate(j).stale
+                ? "We need fresh arrival data before suggesting a feasible train."
+                : "We’ll check again as the connection approaches."}
           </small>
         </div>
       )}
@@ -469,11 +479,13 @@ export function Dashboard({ data, demo }: { data: Snapshot; demo: boolean }) {
               <small>
                 {!d
                   ? "Add a journey to get started"
-                  : d.stale
-                    ? "Waiting for a fresh update"
-                    : d.marginMinutes! < 0
-                      ? "A little tight. Let’s keep watching."
-                      : "After your transfer allowance"}
+                  : d.pending
+                    ? "Live checks start before departure"
+                    : d.stale
+                      ? "Waiting for a fresh update"
+                      : d.marginMinutes! < 0
+                        ? "A little tight. Let’s keep watching."
+                        : "After your transfer allowance"}
               </small>
             </strong>
           </div>
