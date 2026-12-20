@@ -8,6 +8,8 @@ Two trains. One less worry. Fog Mode watches a two-leg train journey, makes unce
 
 The deployed app supports real accounts and private journeys. Live train search and automated risk emails remain disabled until a valid train-provider credential and delivery verification are available.
 
+[Verified deployment results and remaining limits](docs/deployment-verification.md).
+
 ## Run locally
 
 Requires Node.js 24 and npm.
