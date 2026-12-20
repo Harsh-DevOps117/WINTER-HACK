@@ -1,3 +1,4 @@
+import { releaseIsStable } from "./ecs-release-state.mjs";
 import { execFileSync } from "node:child_process";
 const expectedImage = process.argv[2];
 if (!expectedImage || !process.env.WEB_SERVICE_ARN)
@@ -44,14 +45,7 @@ while (Date.now() < deadline) {
         { encoding: "utf8" },
       ),
     ).services[0];
-    if (
-      !deployment ||
-      deployment.desiredCount < 1 ||
-      deployment.runningCount !== deployment.desiredCount ||
-      deployment.pendingCount !== 0 ||
-      deployment.deployments.length !== 1 ||
-      deployment.taskDefinition !== configurations[0].taskDefinitionArn
-    ) {
+    if (!releaseIsStable(deployment, configurations[0].taskDefinitionArn)) {
       console.log("Waiting for ECS tasks to run the expected revision");
       await new Promise((resolve) => setTimeout(resolve, 20_000));
       continue;

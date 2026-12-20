@@ -4,6 +4,10 @@ Two trains. One less worry. Fog Mode watches a two-leg train journey, makes unce
 
 **Next.js SSR · Terraform · EventBridge Scheduler · Lambda · DynamoDB · SNS · Cognito**
 
+[Open the deployed app](https://fo-2c25b02323184aa8a40871e8c75672b7.ecs.ap-south-1.on.aws) · [GitHub Actions](https://github.com/Harsh-DevOps117/WINTER-HACK/actions/workflows/deploy.yml) · [Deployment guide](docs/deployment.md)
+
+The deployed app supports real accounts and private journeys. Live train search and automated risk emails remain disabled until a valid train-provider credential and delivery verification are available.
+
 ## Run locally
 
 Requires Node.js 24 and npm.
@@ -56,9 +60,9 @@ Password: FogModeDemo!2026
 These public demo credentials never work in AWS mode. Ordinary signups always get the traveller role, never admin. In AWS, an account administrator must explicitly add a verified Cognito user to the `admins` group. Admin pages and every admin mutation re-check that group against Cognito; a cached token alone cannot retain removed admin privileges.
 
 ```bash
-POOL_ID=$(terraform -chdir=terraform output -raw cognito_user_pool_id)
+POOL_ID=$(python3 scripts/terraform-profile.py fog-mode-live -chdir=terraform output -raw cognito_user_pool_id)
 aws cognito-idp admin-add-user-to-group \
-  --profile fog-mode --region ap-south-1 \
+  --profile fog-mode-live --region ap-south-1 \
   --user-pool-id "$POOL_ID" \
   --username YOUR_VERIFIED_LOGIN_EMAIL \
   --group-name admins
@@ -161,7 +165,7 @@ Current local deployment details and restart commands are in [docs/live-auth.md]
 An on-screen demo code is never an emailed OTP. Set `REQUIRE_REAL_EMAIL=true` to require real delivery: if the AWS authentication configuration is missing, the sign-in/signup UI reports that email is unavailable and the server refuses to fall back to generating a demo code. Docker Compose reads this flag from the ignored root `.env` file or the calling shell. Tests explicitly opt into demo mode.
 
 ```bash
-npm run auth:check -- --profile fog-mode --region ap-south-1
+npm run auth:check -- --profile fog-mode-live --region ap-south-1
 ```
 
 First compare the console account ID with `aws sts get-caller-identity --profile PROFILE`. Browser and CLI sessions can refer to different AWS accounts. Use `--expected-account-id ACCOUNT_ID` with the check and set Terraform `expected_account_id` before applying.
