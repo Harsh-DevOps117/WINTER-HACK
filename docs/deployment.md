@@ -20,7 +20,7 @@ flowchart LR
 
 The workflow is [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml). Pull requests run checks without AWS credentials. A push to `main` deploys only after checks pass. Main releases are serialized; a newer push cannot interrupt an in-progress deployment. Actions are pinned to commit SHAs. Deployments time out instead of reporting success while an old image is still serving.
 
-The role trusts only `repo:Harsh-DevOps117/WINTER-HACK:ref:refs/heads/main`, with audience `sts.amazonaws.com`. GitHub requests short-lived credentials; there are no AWS access-key secrets in GitHub. Its permissions cover this ECR repository, the two existing Lambda functions, this web service, creating ECS task revisions, and passing only the existing application roles. It cannot change IAM policies, Cognito pools, or DynamoDB infrastructure.
+The role trusts only `repo:Harsh-DevOps117@217444297/WINTER-HACK@1504458743:ref:refs/heads/main`, with audience `sts.amazonaws.com`. GitHub requests short-lived credentials; there are no AWS access-key secrets in GitHub. The immutable IDs match this repository and its owner; see [GitHub OIDC subject documentation](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims). Its permissions cover this ECR repository, the two existing Lambda functions, this web service, creating ECS task revisions, and passing only the existing application roles. It cannot change IAM policies, Cognito pools, or DynamoDB infrastructure.
 
 Repository **Settings → Secrets and variables → Actions → Variables**:
 

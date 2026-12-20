@@ -1,3 +1,13 @@
+variables {
+  enable_web         = false
+  monitoring_enabled = false
+  alert_email        = ""
+}
+override_resource {
+  target          = aws_iam_openid_connect_provider.github
+  override_during = plan
+  values          = { arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com" }
+}
 mock_provider "aws" {
   mock_data "aws_caller_identity" { defaults = { account_id = "123456789012", arn = "arn:aws:iam::123456789012:user/test", user_id = "test" } }
   mock_data "aws_partition" { defaults = { partition = "aws" } }
@@ -5,6 +15,10 @@ mock_provider "aws" {
 mock_provider "archive" {}
 run "safe_defaults" {
   command = plan
+  assert {
+    condition     = jsondecode(aws_iam_role.github_deploy.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:Harsh-DevOps117@217444297/WINTER-HACK@1504458743:ref:refs/heads/main"
+    error_message = "Deploy trust must match this repository's immutable OIDC subject and main branch exactly."
+  }
   assert {
     condition     = aws_scheduler_schedule.monitor.state == "DISABLED"
     error_message = "Monitoring must be explicitly enabled."

@@ -2,6 +2,17 @@ variable "github_repository" {
   type    = string
   default = "Harsh-DevOps117/WINTER-HACK"
 }
+variable "github_owner_id" {
+  type    = string
+  default = "217444297"
+}
+variable "github_repository_id" {
+  type    = string
+  default = "1504458743"
+}
+locals {
+  github_oidc_subject = "repo:${split("/", var.github_repository)[0]}@${var.github_owner_id}/${split("/", var.github_repository)[1]}@${var.github_repository_id}:ref:refs/heads/main"
+}
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
   client_id_list = ["sts.amazonaws.com"]
@@ -13,7 +24,7 @@ resource "aws_iam_role" "github_deploy" {
     Effect = "Allow", Principal = { Federated = aws_iam_openid_connect_provider.github.arn }, Action = "sts:AssumeRoleWithWebIdentity",
     Condition = { StringEquals = {
       "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com",
-      "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:ref:refs/heads/main"
+      "token.actions.githubusercontent.com:sub" = local.github_oidc_subject
     } }
   }] })
 }
