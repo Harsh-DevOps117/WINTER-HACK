@@ -1,5 +1,16 @@
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { z } from "zod";
+import {
+  createSdkTransport,
+  ProviderError,
+  type RailkitOperation,
+} from "./railkit-sdk";
+import {
+  awsProviderCache,
+  createProviderRequester,
+  takeProviderBudget,
+} from "./railkit-cache";
+import { railkitEnabled } from "./provider-config";
 import type { Alternative, Journey, Leg, Observation } from "./types";
 let keyPromise: Promise<string> | undefined;
 async function key() {
@@ -25,21 +36,33 @@ async function key() {
     throw e;
   }
 }
-async function request(path: string): Promise<unknown> {
-  const response = await fetch(`https://api.railkit.in${path}`, {
-    headers: { "x-api-key": await key(), accept: "application/json" },
-    signal: AbortSignal.timeout(10000),
-    cache: "no-store",
-  });
-  if (!response.ok)
-    throw new Error(`RailKit returned HTTP ${response.status}.`);
-  const envelope = z
-    .object({ success: z.boolean(), data: z.unknown() })
-    .parse(await response.json());
-  if (!envelope.success)
-    throw new Error("RailKit could not return this train record.");
-  return envelope.data;
+const transport = createSdkTransport({ key });
+const cachedRequest = createProviderRequester(
+  awsProviderCache,
+  takeProviderBudget,
+);
+async function request<T>(
+  operation: RailkitOperation,
+  args: string[],
+  schema: z.ZodType<T>,
+  ttlMs: number,
+): Promise<T> {
+  if (!railkitEnabled()) throw new ProviderError("configuration");
+  await transport.ready();
+  return cachedRequest(
+    `${operation === "search" ? "search-v2" : operation}:${args.join(":")}`,
+    ttlMs,
+    () => transport.call(operation, args),
+    (data) => {
+      const parsed = schema.safeParse(data);
+      if (!parsed.success) throw new ProviderError("invalid-response");
+      return parsed.data;
+    },
+  );
 }
+const scheduleTTL = 6 * 3600000;
+const searchTTL = 15 * 60000;
+const liveTTL = 2 * 60000;
 const months = [
   "jan",
   "feb",
@@ -173,14 +196,19 @@ function estimate(value: z.infer<typeof time> | undefined, reference: string) {
   const delay = reportedDelay(value?.delay) || 0;
   return new Date(Date.parse(scheduled) + delay * 60000).toISOString();
 }
+export async function getTrainSchedule(number: string) {
+  if (!/^\d{5}$/.test(number)) throw new ProviderError("invalid-response");
+  return request("info", [number], info, scheduleTTL);
+}
+export async function getLiveTrain(number: string, date: string) {
+  return request("live", [number, date], live, liveTTL);
+}
 async function observation(
   leg: Leg,
   interchange: string,
 ): Promise<Observation> {
   // The tracking API needs the date at the train's origin, not the boarding date.
-  const schedule = info.parse(
-    await request(`/api/v1/trains/${leg.number}/info`),
-  );
+  const schedule = await getTrainSchedule(leg.number);
   const boarding = schedule.route.find((s) => s.stnCode === leg.fromCode);
   if (!boarding)
     throw new Error("Boarding station is not on the selected train route.");
@@ -189,11 +217,7 @@ async function observation(
     throw new Error("Train origin day is unavailable.");
   const origin = new Date(`${istDate(leg.departureAt)}T12:00:00+05:30`);
   origin.setTime(origin.getTime() - (day - 1) * 86400000);
-  const data = live.parse(
-    await request(
-      `/api/v1/trains/${leg.number}/live/${apiDate(origin.toISOString())}`,
-    ),
-  );
+  const data = await getLiveTrain(leg.number, apiDate(origin.toISOString()));
   const target = data.timeline.find((s) => s.stationCode === interchange);
   if (!target)
     throw new Error("The interchange stop is unavailable in the live record.");
@@ -216,8 +240,7 @@ async function observation(
   };
 }
 export async function refreshLive(journey: Journey): Promise<Journey> {
-  if (process.env.TRAIN_PROVIDER !== "railkit")
-    throw new Error("Live provider is disabled.");
+  if (!railkitEnabled()) throw new Error("Live provider is disabled.");
   const results = await Promise.allSettled([
     observation(journey.leg1, journey.leg1.toCode),
     observation(journey.leg2, journey.leg2.fromCode),
@@ -249,33 +272,37 @@ async function findAlternatives(
   first: Observation,
 ): Promise<Alternative[]> {
   const departureReference = first.arrivalAt;
-  const search = z
-    .array(
+  const searchSchema = z.array(
+    z.object({
+      train_no: z.string(),
+      train_name: z.string(),
+      from_time: z.string(),
+      to_time: z.string(),
+    }),
+  );
+  const search = await request(
+    "search",
+    [j.leg2.fromCode, j.leg2.toCode, apiDate(departureReference)],
+    searchSchema,
+    searchTTL,
+  );
+  const boardSchema = z.object({
+    trains: z.array(
       z.object({
-        train_no: z.string(),
-        train_name: z.string(),
-        from_time: z.string(),
-        to_time: z.string(),
+        trainNo: z.string(),
+        platform: z.string().nullable().optional(),
+        cancelled: z.boolean().nullable().optional(),
+        departure: time,
+        arrival: time.optional(),
       }),
-    )
-    .parse(
-      await request(
-        `/api/v1/trains/between/${j.leg2.fromCode}/${j.leg2.toCode}?date=${apiDate(departureReference)}`,
-      ),
-    );
-  const board = z
-    .object({
-      trains: z.array(
-        z.object({
-          trainNo: z.string(),
-          platform: z.string().nullable().optional(),
-          cancelled: z.boolean().nullable().optional(),
-          departure: time,
-          arrival: time.optional(),
-        }),
-      ),
-    })
-    .parse(await request(`/api/v1/stations/${j.leg2.fromCode}/live?hrs=8`));
+    ),
+  });
+  const board = await request(
+    "station",
+    [j.leg2.fromCode],
+    boardSchema,
+    liveTTL,
+  );
   const candidates: Alternative[] = [];
   for (const train of search) {
     if (train.train_no === j.leg2.number) continue;
@@ -303,29 +330,49 @@ export async function searchTrainOptions(
   toCode: string,
   date: string,
 ): Promise<Leg[]> {
-  if (process.env.TRAIN_PROVIDER !== "railkit")
+  if (!railkitEnabled())
     throw new Error("Live train search is not configured.");
-  const rows = z
-    .array(
-      z.object({
-        train_no: z.string().regex(/^\d{5}$/),
-        train_name: z.string(),
-        from_time: z.string(),
-        to_time: z.string(),
-        from_stn_name: z.string().optional(),
-        to_stn_name: z.string().optional(),
-      }),
-    )
-    .parse(
-      await request(
-        `/api/v1/trains/between/${fromCode}/${toCode}?date=${date.split("-").reverse().join("-")}`,
-      ),
-    );
+  const rowsSchema = z.array(
+    z.object({
+      train_no: z.string().regex(/^\d{5}$/),
+      train_name: z.string(),
+      from_time: z.string(),
+      to_time: z.string(),
+      from_stn_name: z.string().optional(),
+      to_stn_name: z.string().optional(),
+      travel_time: z.string().optional(),
+    }),
+  );
+  const rows = await request(
+    "search",
+    [fromCode, toCode, date.split("-").reverse().join("-")],
+    rowsSchema,
+    searchTTL,
+  );
+  let scheduleFallbacks = 0;
   const results = await Promise.allSettled(
-    rows.slice(0, 4).map(async (row) => {
-      const schedule = info.parse(
-        await request(`/api/v1/trains/${row.train_no}/info`),
+    rows.slice(0, 100).map(async (row) => {
+      const departure = parseStopTime(row.from_time, `${date}T12:00:00+05:30`);
+      if (!departure) throw new Error("No departure time.");
+      const durationArrival = arrivalFromDuration(
+        departure,
+        row.to_time,
+        row.travel_time,
       );
+      if (durationArrival)
+        return {
+          number: row.train_no,
+          name: row.train_name,
+          from: row.from_stn_name || fromCode,
+          fromCode,
+          to: row.to_stn_name || toCode,
+          toCode,
+          departureAt: departure,
+          arrivalAt: durationArrival,
+        };
+      if (scheduleFallbacks++ >= 4)
+        throw new Error("Insufficient route timing data.");
+      const schedule = await getTrainSchedule(row.train_no);
       const fromIndex = schedule.route.findIndex((s) => s.stnCode === fromCode);
       const toIndex = schedule.route.findIndex(
         (s, i) => i > fromIndex && s.stnCode === toCode,
@@ -360,4 +407,23 @@ export async function searchTrainOptions(
     }),
   );
   return results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+}
+
+// Search durations describe the selected station pair. Check the advertised arrival
+// clock, and use route-day lookups for long or ambiguous journeys.
+export function arrivalFromDuration(
+  departure: string,
+  advertisedTime: string,
+  raw: unknown,
+): string | null {
+  if (typeof raw !== "string") return null;
+  const match = raw.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(?:hrs?|hours?))?$/i);
+  if (!match) return null;
+  const minutes = Number(match[1]) * 60 + Number(match[2]);
+  if (Number(match[2]) > 59 || minutes <= 0 || minutes >= 24 * 60) return null;
+  const arrival = new Date(
+    Date.parse(departure) + minutes * 60000,
+  ).toISOString();
+  const advertised = parseStopTime(advertisedTime, arrival);
+  return advertised === arrival ? arrival : null;
 }

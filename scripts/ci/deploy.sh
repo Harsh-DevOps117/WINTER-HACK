@@ -11,7 +11,7 @@ trap 'docker logout "$registry" >/dev/null 2>&1 || true' EXIT
 docker build --tag "$image" .
 docker push "$image"
 for worker in monitor notify; do
-  (cd dist/worker && zip -j "../${worker}.zip" "${worker}.js")
+  (cd "dist/lambda/${worker}" && zip -qr "../../${worker}.zip" .)
   aws lambda update-function-code --function-name "${STACK_NAME}-${worker}" --zip-file "fileb://dist/${worker}.zip" --query '[FunctionName,CodeSha256]' --output json
   aws lambda wait function-updated-v2 --function-name "${STACK_NAME}-${worker}"
 done

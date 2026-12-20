@@ -7,6 +7,8 @@ import { randomUUID } from "node:crypto";
 import { getOperatorSettings, getTraveller } from "../lib/accounts";
 import { db, journeyKey, shard, table } from "../lib/aws";
 import { makeAlert } from "../lib/notifications";
+import { railkitEnabled, monitorIntervalMs } from "../lib/provider-config";
+import { ProviderError } from "../lib/railkit-sdk";
 import { refreshLive } from "../lib/provider";
 import { advance } from "../lib/risk";
 import { stopJourney } from "../lib/store";
@@ -14,14 +16,16 @@ import type { Journey } from "../lib/types";
 export async function handler() {
   if ((await getOperatorSettings()).monitoringPaused)
     return { checked: 0, paused: true };
-  if (process.env.TRAIN_PROVIDER !== "railkit")
+  if (!railkitEnabled())
     throw new Error(
       "Worker requires a live provider; simulated observations cannot send external alerts.",
     );
   const now = Date.now();
+  const deadline = now + 100000;
   let checked = 0;
   let failed = 0;
-  for (let n = 0; n < 4; n++) {
+  for (let offset = 0; offset < 4; offset++) {
+    const n = (Math.floor(now / monitorIntervalMs()) + offset) % 4;
     let cursor: Record<string, unknown> | undefined;
     do {
       const page = await db.send(
@@ -35,6 +39,11 @@ export async function handler() {
         }),
       );
       for (const item of page.Items || []) {
+        if (Date.now() > deadline) {
+          if (failed)
+            throw new Error(`${failed} journey checks require retry.`);
+          return { checked, deferred: true };
+        }
         const j = item.value as Journey;
         const key = journeyKey(j.ownerId, j.id);
         const lease = randomUUID();
@@ -73,7 +82,10 @@ export async function handler() {
           }
           const observed = await refreshLive(j);
           const result = advance(observed, new Date());
-          const updated = result.journey;
+          const updated = {
+            ...result.journey,
+            nextCheckAt: Date.now() + monitorIntervalMs(),
+          };
           const alert = result.notify ? makeAlert(updated, false) : null;
           await db.send(
             new TransactWriteCommand({
@@ -123,7 +135,10 @@ export async function handler() {
           );
           checked++;
         } catch (e) {
-          failed++;
+          const providerLimited =
+            e instanceof ProviderError &&
+            ["quota", "busy", "timeout"].includes(e.code);
+          if (!providerLimited) failed++;
           console.error("Journey check failed", {
             journeyId: j.id,
             error: (e as Error).name,
@@ -137,7 +152,7 @@ export async function handler() {
                 UpdateExpression: "SET dueAt = :next REMOVE leaseId",
                 ConditionExpression: "leaseId = :lease",
                 ExpressionAttributeValues: {
-                  ":next": Date.now() + 60000,
+                  ":next": Date.now() + monitorIntervalMs(),
                   ":lease": lease,
                 },
               }),

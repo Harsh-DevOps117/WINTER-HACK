@@ -47,3 +47,24 @@ test("missing delay never becomes an on-time forecast", () => {
   assert.equal(reportedDelay("01:15"), 75);
   assert.equal(reportedDelay("21 Mins."), 21);
 });
+import { arrivalFromDuration } from "../lib/provider";
+test("SDK search duration resolves an overnight selected-station journey in IST", () => {
+  assert.equal(
+    arrivalFromDuration("2026-12-20T17:30:00.000Z", "01:00", "02:00 hrs"),
+    "2026-12-20T19:30:00.000Z",
+  );
+});
+test("ambiguous or contradictory search duration requires route-day lookup", () => {
+  assert.equal(
+    arrivalFromDuration("2026-12-20T17:30:00.000Z", "02:00", "02:00 hrs"),
+    null,
+  );
+  assert.equal(
+    arrivalFromDuration("2026-12-20T17:30:00.000Z", "01:00", "26:00 hrs"),
+    null,
+  );
+  assert.equal(
+    arrivalFromDuration("2026-12-20T17:30:00.000Z", "01:00", "unknown"),
+    null,
+  );
+});

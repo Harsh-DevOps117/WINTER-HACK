@@ -9,3 +9,9 @@ protect_data       = true
 # First apply with enable_web=false, build/push your image, then enable.
 enable_web         = false
 web_image_tag      = "v1"
+
+# Enable only after the SDK key has been stored in SSM and verified.
+railkit_enabled = false
+railkit_request_budget = 5000
+railkit_budget_cycle = "initial"
+monitor_interval_seconds = 300

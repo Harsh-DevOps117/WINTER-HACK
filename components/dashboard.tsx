@@ -1,3 +1,4 @@
+import { monitorIntervalMs } from "@/lib/provider-config";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -523,7 +524,7 @@ export function Dashboard({ data, demo }: { data: Snapshot; demo: boolean }) {
                   <p>
                     {demo
                       ? "Try delay, patchy data, or recovery from the journey’s ··· menu."
-                      : "We check every minute during your journey and only alert when it matters."}
+                      : `We check every ${monitorIntervalMs() / 60000} minutes during your journey and only alert when it matters.`}
                   </p>
                   <Link href="/how-it-works">
                     How we watch your connection <ArrowUpRight size={12} />

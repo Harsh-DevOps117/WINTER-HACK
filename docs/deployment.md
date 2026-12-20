@@ -79,9 +79,9 @@ python3 scripts/terraform-profile.py fog-mode-live -chdir=terraform apply tfplan
 
 ## Train data and delivery
 
-**Deployment does not imply live train monitoring is enabled.** The deployed scheduler starts disabled and the web uses `TRAIN_PROVIDER=disabled` until a valid RailKit REST credential is configured. Account signup, real verification emails, login, private journey storage and user preferences can work independently. Do not advertise real connection warnings until the provider and end-to-end SNS delivery have been checked.
+**Deployment does not imply live train monitoring is enabled.** The deployed scheduler starts disabled and the web uses `TRAIN_PROVIDER=disabled` until a valid RailKit SDK key is configured. Account signup, real verification emails, login, private journey storage and user preferences can work independently. Do not advertise real connection warnings until the provider and end-to-end SNS delivery have been checked.
 
-Store the provider key in `/fog-mode/dev/railkit-api-key` as an SSM SecureString using the hidden prompt in `scripts/configure-secrets.py`. Confirm the plan and then set `monitoring_enabled=true` through Terraform; it enables the schedule, web provider adapter and scoped provider-secret access. Search and monitor both need this credential. Never put keys in GitHub variables, client JavaScript or Terraform values.
+Store the provider key in `/fog-mode/dev/railkit-api-key` as an SSM SecureString using the hidden prompt in `scripts/configure-secrets.py --profile fog-mode-live --expected-account-id YOUR_ACCOUNT_ID`. The script preserves the web session secret unless `--rotate-session-secret` is explicitly supplied. Set `railkit_request_budget=5000`, `railkit_budget_cycle` to the actual billing cycle, and `monitor_interval_seconds=300`. The shared budget does not auto-reset; update the cycle only after actual provider renewal. Confirm the plan and then set `railkit_enabled=true` for SDK search and scoped provider-secret access, and `monitoring_enabled=true` for scheduled checks. Search and monitor both need this credential. Never put keys in GitHub variables, client JavaScript or Terraform values.
 
 Traveller notifications require both a verified Cognito email and explicit SNS subscription confirmation by that traveller. The optional operations email receives infrastructure alarms only. CloudWatch log groups retain 14 days; worker failures go to the failure queue with alarms. The account's initial Lambda concurrency quota is low, so functions use the shared account pool rather than invalid reserved concurrency; worker leases and conditional writes handle overlapping attempts. Check CloudWatch for throttling and request a quota increase before higher traffic.
 
@@ -99,3 +99,17 @@ node scripts/ci/wait-for-web.mjs YOUR_PREVIOUS_ECR_IMAGE_WITH_TAG
 ```
 
 For a complete application rollback, revert the application change on `main` and push. The pipeline rebuilds that source as a new immutable release and redeploys both workers and web. Review data-format compatibility before reverting. Infrastructure changes are reviewed/applied separately with Terraform; automatic app deployments do not run `terraform destroy` or replace accounts/tables.
+
+## SDK verification
+
+The official SDK is kept as an external server package for Next.js and is shipped unchanged under `node_modules/railkit` in each Lambda ZIP. Build workers before planning, because Terraform archives `dist/lambda/monitor` and `dist/lambda/notify` including the package.
+
+```bash
+AWS_PROFILE=fog-mode-live AWS_REGION=ap-south-1 DATA_MODE=aws \
+TRAIN_PROVIDER=railkit-sdk DYNAMODB_TABLE=fog-mode-dev \
+RAILKIT_SECRET_PARAMETER=/fog-mode/dev/railkit-api-key \
+RAILKIT_REQUEST_BUDGET=5000 RAILKIT_BUDGET_CYCLE=YOUR_ACTUAL_CYCLE \
+npx tsx scripts/check-railkit.ts 12124 --live --search
+```
+
+This uses the stored key without printing it. It checks a real train route, source-reported live timestamp, a two-leg search and repeated-read caching. It consumes a small number of provider requests. The admin system view shows the app-side budget counter. This is not a replacement for the provider's billing dashboard.

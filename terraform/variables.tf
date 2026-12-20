@@ -22,7 +22,7 @@ variable "alert_email" {
 variable "monitoring_enabled" {
   type        = bool
   default     = false
-  description = "Enable only after configuring the RailKit SecureString, usage permissions, and paid REST access. Each traveller separately verifies and confirms their email."
+  description = "Enable only after configuring the RailKit SecureString, usage permissions, and SDK access. Each traveller separately verifies and confirms their email."
 }
 variable "enable_web" {
   type        = bool
@@ -52,5 +52,36 @@ variable "expected_account_id" {
   validation {
     condition     = var.expected_account_id == null || can(regex("^[0-9]{12}$", var.expected_account_id))
     error_message = "The expected AWS account ID must contain exactly 12 digits."
+  }
+}
+
+variable "railkit_enabled" {
+  type        = bool
+  default     = false
+  description = "Enable SDK-backed web search after storing and verifying the RailKit key."
+}
+variable "railkit_request_budget" {
+  type    = number
+  default = 5000
+  validation {
+    condition     = floor(var.railkit_request_budget) == var.railkit_request_budget && var.railkit_request_budget > 0 && var.railkit_request_budget <= 100000
+    error_message = "Use a whole-number request budget from 1 to 100000."
+  }
+}
+variable "railkit_budget_cycle" {
+  type        = string
+  default     = "initial"
+  description = "Billing-cycle identifier. Change only after the provider actually renews the allowance; never automatically reset at calendar month boundaries."
+  validation {
+    condition     = can(regex("^[a-zA-Z0-9_-]{1,64}$", var.railkit_budget_cycle))
+    error_message = "Use 1-64 letters, numbers, underscores or hyphens."
+  }
+}
+variable "monitor_interval_seconds" {
+  type    = number
+  default = 300
+  validation {
+    condition     = contains([60, 120, 180, 300, 600, 900, 1800], var.monitor_interval_seconds)
+    error_message = "Choose a supported polling interval in seconds."
   }
 }

@@ -100,7 +100,7 @@ export async function refreshJourney(id: string) {
     if (process.env.DATA_MODE === "aws")
       return {
         error:
-          "Live journeys refresh automatically every minute. Use Refresh overview to load the latest saved check.",
+          "Live journeys refresh automatically at the configured monitoring interval. Use Refresh overview to load the latest saved check.",
       };
     // The simulation advances timestamps intentionally and never sends an SNS message.
     const now = new Date();

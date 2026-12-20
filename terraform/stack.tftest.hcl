@@ -1,4 +1,5 @@
 variables {
+  railkit_enabled    = false
   enable_web         = false
   monitoring_enabled = false
   alert_email        = ""
@@ -62,5 +63,21 @@ run "web_and_operations_configuration" {
   assert {
     condition     = length(aws_ecs_express_gateway_service.web) == 1 && length(aws_sns_topic_subscription.email) == 1 && endswith(aws_sns_topic.alerts.name, "-operations")
     error_message = "Optional operator email must receive infrastructure alarms on the operations topic only."
+  }
+}
+run "sdk_search_can_be_enabled_before_monitoring" {
+  command = plan
+  variables {
+    enable_web         = true
+    railkit_enabled    = true
+    monitoring_enabled = false
+  }
+  assert {
+    condition     = aws_scheduler_schedule.monitor.state == "DISABLED" && one([for v in aws_ecs_express_gateway_service.web[0].primary_container[0].environment : v.value if v.name == "TRAIN_PROVIDER"]) == "railkit-sdk"
+    error_message = "SDK search and scheduled customer delivery must have independent activation flags."
+  }
+  assert {
+    condition     = one([for v in aws_ecs_express_gateway_service.web[0].primary_container[0].environment : v.value if v.name == "RAILKIT_REQUEST_BUDGET"]) == "5000"
+    error_message = "All web tasks must share the configured provider request budget."
   }
 }

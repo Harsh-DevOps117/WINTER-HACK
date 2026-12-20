@@ -20,6 +20,8 @@ import { getAdminData } from "@/lib/accounts";
 import { PageHeader, Badge } from "@/components/dashboard";
 import { AdminControl } from "@/components/admin-controls";
 import { time, dateLabel, ago } from "@/lib/format";
+import { getProviderBudget } from "@/lib/railkit-cache";
+import { railkitEnabled, monitorIntervalMs } from "@/lib/provider-config";
 import { evaluate } from "@/lib/risk";
 export const metadata: Metadata = { title: "Operations" };
 const views = [
@@ -42,6 +44,8 @@ export default async function Page({
   const q = (params.q || "").trim().toLowerCase().slice(0, 100);
   const data = await getAdminData();
   const demo = process.env.DATA_MODE !== "aws";
+  const providerOn = !demo && railkitEnabled();
+  const budget = providerOn ? await getProviderBudget() : undefined;
   const users = data.users.filter(
     (u) => !q || `${u.email} ${u.name}`.toLowerCase().includes(q),
   );
@@ -78,7 +82,9 @@ export default async function Page({
           <strong>
             {data.settings.monitoringPaused
               ? "Monitoring is paused"
-              : "Monitoring is ready"}
+              : !demo && !providerOn
+                ? "Train data is not configured"
+                : "Monitoring is ready"}
           </strong>
           <p>
             {data.settings.monitoringPaused
@@ -399,16 +405,33 @@ export default async function Page({
               </div>
               <div>
                 <dt>Train provider</dt>
-                <dd>{demo ? "Simulated timetable" : "RailKit REST"}</dd>
+                <dd>
+                  {demo
+                    ? "Simulated timetable"
+                    : providerOn
+                      ? "RailKit Node.js SDK"
+                      : "Not configured"}
+                </dd>
               </div>
               <div>
                 <dt>Scheduled checks</dt>
                 <dd>
                   {data.settings.monitoringPaused
                     ? "Paused"
-                    : "Every minute in live mode"}
+                    : providerOn
+                      ? `Every ${monitorIntervalMs() / 60000} minutes`
+                      : "Disabled"}
                 </dd>
               </div>
+              {budget && (
+                <div>
+                  <dt>Train data request budget</dt>
+                  <dd>
+                    {budget.used.toLocaleString()} /{" "}
+                    {budget.limit.toLocaleString()}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt>Email routing</dt>
                 <dd>One private SNS topic per traveller</dd>

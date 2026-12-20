@@ -6,7 +6,7 @@ Two trains. One less worry. Fog Mode watches a two-leg train journey, makes unce
 
 [Open the deployed app](https://fo-2c25b02323184aa8a40871e8c75672b7.ecs.ap-south-1.on.aws) · [GitHub Actions](https://github.com/Harsh-DevOps117/WINTER-HACK/actions/workflows/deploy.yml) · [Deployment guide](docs/deployment.md)
 
-The deployed app supports real accounts and private journeys. Live train search and automated risk emails remain disabled until a valid train-provider credential and delivery verification are available.
+The deployed app supports real accounts and private journeys. Live train search and automated risk emails remain disabled until a the SDK key is configured and provider/delivery checks pass.
 
 [Verified deployment results and remaining limits](docs/deployment-verification.md).
 
@@ -95,8 +95,8 @@ flowchart LR
   Browser --> Web[Next.js SSR / ECS Express Mode]
   Web --> Cognito[Cognito verified accounts + admins group]
   Web --> DB[(DynamoDB journeys, accounts, sessions, outbox)]
-  Timer[EventBridge / every minute] --> Monitor[Monitoring Lambda]
-  Monitor --> Rail[RailKit REST]
+  Timer[EventBridge / every 5 minutes] --> Monitor[Monitoring Lambda]
+  Monitor --> Rail[RailKit SDK]
   Monitor --> DB
   DB --> Stream[DynamoDB Stream / alert inserts]
   Stream --> Notify[Notification Lambda]
@@ -131,11 +131,15 @@ Local demo storage uses atomic JSON writes serialized within one process in `.da
 
 The production web app uses ECS Express Mode for managed HTTPS and Next.js standalone SSR. Terraform provisions Cognito, DynamoDB, EventBridge Scheduler, Lambda, SNS, ECR, roles and GitHub OIDC. GitHub Actions runs checks on pull requests and deploys successful `main` commits using short-lived AWS credentials.
 
-See [the deployment guide](docs/deployment.md) for the pipeline, repository variables, remote state, initial setup, costs and rollback. Hosting has ongoing Fargate/load-balancer charges. Live train polling remains disabled until valid RailKit REST access is configured and verified. No train API credential is included in the repository.
+See [the deployment guide](docs/deployment.md) for the pipeline, repository variables, remote state, initial setup, costs and rollback. Hosting has ongoing Fargate/load-balancer charges. Live train polling remains disabled until valid RailKit SDK access is configured and verified. No train API credential is included in the repository.
 
 ## RailKit
 
-The adapter uses direct REST, which RailKit documents as requiring Advance or Scale. Free/Pro SDK-only access will not work. Local demo mode needs no key. Train origin dates are derived from the boarding stop's route day offset. Requests time out after 10 seconds; failed observations retain their original timestamps and become uncertain as they age. Alternate searches use the date of estimated interchange arrival and an eight-hour station board; a next-calendar-day suggestion may be unavailable.
+The server uses the official `railkit@6.1.0` Node.js SDK, including Free/Pro SDK access. The browser never receives the key. Train schedules are cached for 6 hours, searches for 15 minutes and live records for 2 minutes in DynamoDB. Cached records retain their original upstream observation timestamp. SDK calls share an atomic 5,000-request budget across web tasks and workers, plus a conservative 100 requests per fixed 10-minute window. Cache hits do not consume that budget; failed SDK attempts do. Provider dashboard usage may differ because the SDK also has its own cache.
+
+The budget-cycle ID is explicit rather than resetting at a calendar-month boundary. Change it only after the provider renews the subscription allowance. The current Pro cycle starts 20 December 2026 and renews 19 January 2027. Monitoring runs every 5 minutes during the journey. This shared plan supports a limited workload; the app stops making provider calls when its budget is exhausted instead of spending beyond the configured allowance. Server-side errors distinguish unavailable, busy, timeout and exhausted data; stale observations stay uncertain.
+
+Search uses validated station-pair duration and clock times across midnight. Long, missing or contradictory durations use a bounded route-day lookup. SDK live tracking uses the train-origin date calculated from the boarding stop's route day. Alternative services are suggested only when their live station-board data confirms the required fields.
 
 RailKit is unofficial and does not promise fixed refresh intervals. Its terms restrict redistribution, derivative services, and long-term storage. Confirm permission for a public app's user-facing alerts and temporary caching before live launch. A paid subscription alone does not establish those permissions. References: [docs](https://railkit.in/docs), [freshness](https://railkit.in/guides/live-train-tracking-api), [pricing](https://railkit.in/pricing), [terms](https://railkit.in/terms).
 

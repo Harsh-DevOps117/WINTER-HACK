@@ -57,7 +57,7 @@ resource "aws_iam_role_policy" "web" {
     { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"], Resource = [aws_dynamodb_table.journeys.arn, "${aws_dynamodb_table.journeys.arn}/index/admin"] },
     { Effect = "Allow", Action = ["sns:CreateTopic", "sns:Subscribe", "sns:GetSubscriptionAttributes", "sns:ListSubscriptionsByTopic"], Resource = ["${local.prefix}:sns:${var.region}:${local.account}:${local.name}-user-*"] },
     { Effect = "Allow", Action = ["cognito-idp:AdminListGroupsForUser"], Resource = aws_cognito_user_pool.travellers.arn },
-    { Effect = "Allow", Action = ["ssm:GetParameters", "ssm:GetParameter"], Resource = concat([local.secrets.SESSION_SECRET], var.monitoring_enabled ? [local.secrets.RAILKIT_API_KEY] : []) }
+    { Effect = "Allow", Action = ["ssm:GetParameters", "ssm:GetParameter"], Resource = concat([local.secrets.SESSION_SECRET], var.railkit_enabled ? [local.secrets.RAILKIT_API_KEY] : []) }
   ] })
 }
 resource "aws_ecs_cluster" "web" {
@@ -83,12 +83,15 @@ resource "aws_ecs_express_gateway_service" "web" {
     dynamic "environment" {
       for_each = {
         NODE_ENV                 = "production", HOSTNAME = "0.0.0.0", PORT = "3000", DATA_MODE = "aws", REQUIRE_REAL_EMAIL = "true",
-        TRAIN_PROVIDER           = var.monitoring_enabled ? "railkit" : "disabled", AWS_REGION = var.region,
+        TRAIN_PROVIDER           = var.railkit_enabled ? "railkit-sdk" : "disabled", AWS_REGION = var.region,
         DYNAMODB_TABLE           = aws_dynamodb_table.journeys.name, COGNITO_USER_POOL_ID = aws_cognito_user_pool.travellers.id,
         COGNITO_CLIENT_ID        = aws_cognito_user_pool_client.web.id,
         SNS_USER_TOPIC_PREFIX    = "${local.prefix}:sns:${var.region}:${local.account}:${local.name}-user-",
         SNS_KMS_KEY_ARN          = aws_kms_key.notifications.arn,
         RAILKIT_SECRET_PARAMETER = "${local.parameter_prefix}/railkit-api-key"
+        RAILKIT_REQUEST_BUDGET   = tostring(var.railkit_request_budget)
+        RAILKIT_BUDGET_CYCLE     = var.railkit_budget_cycle
+        MONITOR_INTERVAL_SECONDS = tostring(var.monitor_interval_seconds)
       }
       content {
         name  = environment.key

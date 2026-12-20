@@ -100,7 +100,7 @@ resource "aws_cloudwatch_log_group" "lambda" {
 data "archive_file" "worker" {
   for_each    = toset(["monitor", "notify"])
   type        = "zip"
-  source_file = "${path.module}/../dist/worker/${each.key}.js"
+  source_dir  = "${path.module}/../dist/lambda/${each.key}"
   output_path = "${path.module}/../dist/${each.key}.zip"
 }
 resource "aws_iam_role" "worker" {
@@ -142,9 +142,12 @@ resource "aws_lambda_function" "worker" {
   environment {
     variables = {
       DATA_MODE                = "aws"
-      TRAIN_PROVIDER           = "railkit"
+      TRAIN_PROVIDER           = "railkit-sdk"
       DYNAMODB_TABLE           = aws_dynamodb_table.journeys.name
       RAILKIT_SECRET_PARAMETER = "${local.parameter_prefix}/railkit-api-key"
+      RAILKIT_REQUEST_BUDGET   = tostring(var.railkit_request_budget)
+      RAILKIT_BUDGET_CYCLE     = var.railkit_budget_cycle
+      MONITOR_INTERVAL_SECONDS = tostring(var.monitor_interval_seconds)
       SNS_USER_TOPIC_PREFIX    = "${local.prefix}:sns:${var.region}:${local.account}:${local.name}-user-"
       NODE_OPTIONS             = "--enable-source-maps"
     }
@@ -184,7 +187,7 @@ resource "aws_scheduler_schedule" "monitor" {
   name                = "${local.name}-minute"
   group_name          = aws_scheduler_schedule_group.monitor.name
   state               = var.monitoring_enabled ? "ENABLED" : "DISABLED"
-  schedule_expression = "rate(1 minute)"
+  schedule_expression = var.monitor_interval_seconds == 60 ? "rate(1 minute)" : "rate(${var.monitor_interval_seconds / 60} minutes)"
   flexible_time_window { mode = "OFF" }
   target {
     arn      = aws_lambda_function.worker["monitor"].arn

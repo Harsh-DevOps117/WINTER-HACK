@@ -17,6 +17,7 @@ import {
   type ConnectionOption,
 } from "@/lib/search";
 import { istDate } from "@/lib/provider-date";
+import { ProviderError } from "@/lib/railkit-sdk";
 import { time, dateLabel } from "@/lib/format";
 export const metadata: Metadata = { title: "Find a connection" };
 export default async function Page({
@@ -46,9 +47,11 @@ export default async function Page({
       try {
         options = await findConnections(ownerId, parsed.data);
       } catch (e) {
-        error = (e as Error).message.includes("wait a minute")
-          ? (e as Error).message
-          : "Live search is unavailable. Check the train provider configuration or enter your known trains using Plan a journey.";
+        error =
+          e instanceof ProviderError ||
+          (e as Error).message.includes("wait a minute")
+            ? (e as Error).message
+            : "Live search is unavailable. Check the train provider configuration or enter your known trains using Plan a journey.";
       }
   }
   return (
