@@ -19,6 +19,7 @@ import {
 import { istDate } from "@/lib/provider-date";
 import { ProviderError } from "@/lib/railkit-sdk";
 import { time, dateLabel } from "@/lib/format";
+import { RouteMap } from "@/components/route-map";
 export const metadata: Metadata = { title: "Find a connection" };
 export default async function Page({
   searchParams,
@@ -128,6 +129,27 @@ export default async function Page({
           Searching does not enable email alerts.
         </p>
       </div>
+      {parsed.success && (
+        <section className="card connection-search-map">
+          <div className="section-card-heading">
+            <div>
+              <h3>Where the change happens</h3>
+              <p>
+                Train 1 to {parsed.data.via}, then train 2 on to{" "}
+                {parsed.data.to}.
+              </p>
+            </div>
+          </div>
+          <RouteMap
+            src={`/api/path?${new URLSearchParams({
+              from: parsed.data.from,
+              via: parsed.data.via,
+              to: parsed.data.to,
+            })}`}
+            height={260}
+          />
+        </section>
+      )}
       {error && (
         <div className="card search-error" role="alert">
           <Info size={23} />

@@ -17,6 +17,7 @@ import {
   Footprints,
 } from "lucide-react";
 import { NewJourney, RefreshOverview, JourneyControls } from "./controls";
+import { RouteMap, type MapTone } from "./route-map";
 import { time, dateLabel, fullDate, ago, statusLabel } from "@/lib/format";
 import { evaluate, feasibleAlternatives, minutes } from "@/lib/risk";
 import type { Journey, Snapshot, Alert } from "@/lib/types";
@@ -187,7 +188,7 @@ function Outlook({ journey: j }: { journey: Journey }) {
           <path
             d="M 25 112 A 85 85 0 0 1 195 112"
             fill="none"
-            stroke="#eeedf4"
+            stroke="#e8eef6"
             strokeWidth="11"
             strokeLinecap="round"
           />
@@ -246,6 +247,48 @@ function Outlook({ journey: j }: { journey: Journey }) {
                 : "A close call. We’re watching for changes and checking your options."}
         </p>
       </div>
+    </section>
+  );
+}
+export function mapTone(status: Journey["decision"]["status"]): MapTone {
+  if (status === "safe") return "safe";
+  if (status === "tight") return "tight";
+  if (status === "uncertain") return "unknown";
+  return "risk";
+}
+function JourneyMap({ journey: j }: { journey: Journey }) {
+  const d = evaluate(j);
+  const note = d.pending
+    ? "Live checks not started"
+    : d.marginMinutes === null
+      ? "No live update yet"
+      : d.marginMinutes >= 0
+        ? `${d.marginMinutes} min to spare`
+        : `${-d.marginMinutes} min short`;
+  const query = new URLSearchParams({
+    from: j.leg1.fromCode,
+    via: j.leg1.toCode,
+    to: j.leg2.toCode,
+  });
+  return (
+    <section className="card journey-map-card">
+      <div className="section-card-heading">
+        <div>
+          <h3>Your route</h3>
+          <p>
+            {j.leg1.from} to {j.leg2.to}, changing trains at {j.leg1.to}.
+          </p>
+        </div>
+        <span className="muted-icon">
+          <MapPin size={19} />
+        </span>
+      </div>
+      <RouteMap
+        src={`/api/path?${query}`}
+        tone={mapTone(d.status)}
+        changeNote={note}
+        height={300}
+      />
     </section>
   );
 }
@@ -523,6 +566,7 @@ export function Dashboard({ data, demo }: { data: Snapshot; demo: boolean }) {
             <div className="dashboard-primary">
               <JourneyCard journey={j} demo={demo} />
               <ConnectionDetail journey={j} />
+              <JourneyMap journey={j} />
             </div>
             <div className="dashboard-secondary">
               <Outlook journey={j} />

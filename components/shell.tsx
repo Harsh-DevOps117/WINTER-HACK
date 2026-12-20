@@ -22,6 +22,7 @@ import { useEffect, useState } from "react";
 import { Brand } from "./brand";
 import type { Traveller } from "@/lib/types";
 import { logout } from "@/app/account/actions";
+import { AssistantLauncher } from "./assistant";
 const links = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/journeys", label: "My journeys", icon: Route },
@@ -33,10 +34,12 @@ export function Shell({
   children,
   demo = true,
   user = null,
+  ai = false,
 }: {
   children: React.ReactNode;
   demo?: boolean;
   user?: Traveller | null;
+  ai?: boolean;
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -163,6 +166,7 @@ export function Shell({
             </strong>
           </div>
           <div className="topbar-right">
+            <AssistantLauncher voice={ai} />
             <span className={`mode-badge ${demo ? "" : "live"}`}>
               <span />
               {demo ? "Demo workspace" : "Live workspace"}

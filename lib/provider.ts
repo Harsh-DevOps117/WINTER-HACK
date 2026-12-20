@@ -427,3 +427,47 @@ export function arrivalFromDuration(
   const advertised = parseStopTime(advertisedTime, arrival);
   return advertised === arrival ? arrival : null;
 }
+
+// Rail geography changes rarely, so route and station lookups are cached for a month.
+const geographyTTL = 30 * 86400000;
+const geoStation = z.object({
+  code: z.string(),
+  name: z.string(),
+  lat: z.number().nullable(),
+  lon: z.number().nullable(),
+});
+const stationRoute = z.object({
+  routes: z
+    .array(
+      z.object({
+        distanceKm: z.number().optional(),
+        stations: z.array(geoStation).min(2),
+      }),
+    )
+    .min(1),
+});
+const stationMatches = z.object({ stations: z.array(geoStation) });
+export type GeoStation = {
+  code: string;
+  name: string;
+  lat: number;
+  lon: number;
+};
+const located = (s: z.infer<typeof geoStation>): s is GeoStation =>
+  s.lat !== null && s.lon !== null;
+/** Best station path between two codes through the rail network. */
+export async function getStationRoute(from: string, to: string) {
+  const data = await request("route", [from, to], stationRoute, geographyTTL);
+  const best = data.routes[0];
+  return {
+    distanceKm: best.distanceKm ?? null,
+    stations: best.stations.filter(located),
+  };
+}
+/** Up to ten stations whose names match a partial name. */
+export async function findStationsByName(name: string): Promise<GeoStation[]> {
+  const query = name.trim().toLowerCase().slice(0, 40);
+  if (query.length < 2) return [];
+  const data = await request("stations", [query], stationMatches, geographyTTL);
+  return data.stations.filter(located);
+}

@@ -5,22 +5,20 @@ test("landing page explains the product and links into the app", async ({
 }) => {
   await page.goto("/welcome");
   await expect(
-    page.getByRole("heading", {
-      level: 1,
-      name: "Know if you'll make your connection.",
-    }),
+    page.getByRole("heading", { level: 1, name: "Make every connection." }),
   ).toBeVisible();
   const main = page.getByRole("main");
   await expect(
     main.getByRole("link", { name: "Try the demo" }).first(),
   ).toHaveAttribute("href", "/");
   await expect(
-    main.getByRole("link", { name: "Sign in" }).first(),
+    main.getByRole("link", { name: /Sign in/ }).first(),
   ).toHaveAttribute("href", "/login");
-  for (const name of ["How it works", "Reliability", "Plan B", "Architecture"])
+  for (const name of ["Map", "Ask", "Reliability", "FAQ"])
     await expect(
-      page.getByRole("navigation").getByRole("link", { name }),
+      page.getByRole("navigation").getByRole("link", { name, exact: true }),
     ).toBeVisible();
+  await expect(page.getByRole("figure", { name: /Route map/ })).toBeVisible();
   await page.waitForTimeout(1500);
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa"])
@@ -30,6 +28,58 @@ test("landing page explains the product and links into the app", async ({
   await expect(
     page.getByRole("heading", { name: "Your way home, looked after." }),
   ).toBeVisible();
+});
+test("the hero assistant turns a plain request into a search and a map", async ({
+  page,
+}) => {
+  await page.goto("/welcome");
+  await page
+    .getByRole("textbox", { name: "Ask Fog Mode" })
+    .fill("Kal Pune se Nashik jaana hai, Kalyan hoke");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const plan = page.getByRole("list", { name: "Your journey" });
+  await expect(plan).toContainText("Pune");
+  await expect(plan).toContainText("Kalyan");
+  await expect(plan).toContainText("Nashik Road");
+  const search = page.getByRole("link", {
+    name: "Find trains for this connection",
+  });
+  await expect(search).toHaveAttribute(
+    "href",
+    /\/search\?from=PUNE&via=KYN&to=NK&date=\d{4}-\d{2}-\d{2}/,
+  );
+  await expect(
+    page.getByRole("figure", { name: /change at Kalyan/ }).last(),
+  ).toBeVisible();
+  await search.click();
+  await expect(
+    page.getByRole("heading", { name: "Where the change happens" }),
+  ).toBeVisible();
+});
+test("the workspace assistant answers from the tracked journey", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("figure", { name: /Route map/ })).toBeVisible();
+  await page.getByRole("button", { name: /Ask Fog Mode/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Ask Fog Mode" });
+  await dialog
+    .getByRole("textbox", { name: "Ask Fog Mode" })
+    .fill("Will I make my connection?");
+  await dialog.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(dialog.getByText(/Pune → Nashik Road/)).toBeVisible();
+  await expect(
+    dialog.getByRole("link", { name: "Open your overview" }),
+  ).toBeVisible();
+});
+test("cross-site requests to the assistant are refused", async ({
+  request,
+}) => {
+  const response = await request.post("/api/assistant", {
+    data: { query: "Pune to Nashik via Kalyan" },
+    headers: { origin: "https://example.com" },
+  });
+  expect(response.status()).toBe(403);
 });
 test("landing page fits a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });

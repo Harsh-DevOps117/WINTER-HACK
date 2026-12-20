@@ -136,6 +136,15 @@ The production web app uses ECS Express Mode for managed HTTPS and Next.js stand
 
 See [the deployment guide](docs/deployment.md) for the pipeline, repository variables, remote state, initial setup, costs and rollback. Hosting has ongoing Fargate/load-balancer charges. The current deployment has verified SDK access and enabled five-minute polling. New deployments keep provider access and monitoring off until explicitly configured. No train API credential is included in the repository.
 
+## Route map and assistant
+
+**Ask Fog Mode** is on the landing page and behind the **Ask Fog Mode** button (Ctrl/⌘ K) in the workspace. Travellers can type or speak a question in English, Hindi or Hinglish, for example "Kal Pune se Nashik jaana hai, Kalyan hoke". The assistant pulls out the stations, the change point and the date, shows the route on a map, and links to **Find a connection** with the form filled in. Signed-in travellers can also ask about their own journeys, such as "Will I make my connection?".
+
+- Language and voice: [Groq](https://console.groq.com/docs) handles understanding (`GROQ_MODEL`, default `openai/gpt-oss-120b`) and speech to text (`whisper-large-v3-turbo`). Recordings go straight to transcription and are not stored. Without a Groq key, an offline parser handles typed questions and the mic is hidden.
+- Key storage: the Groq key is kept as a SecureString in `${parameter_prefix}/groq-api-key`. Only the web task role can read it. Set `assistant_enabled = false` to turn the assistant off.
+- Limits: signed-out visitors get 5 questions per minute and 30 per day, with a shared cap of 1,500 per day. Signed-in users get 12 per minute and 200 per day. Requests from other sites are rejected.
+- Map: the route map uses OpenStreetMap tiles (© OpenStreetMap contributors). Signed-in users get route geometry from RailKit, cached for 30 days. Everyone else sees an approximate line between known stations, labelled as such.
+
 ## RailKit
 
 The server uses the official `railkit@6.1.0` Node.js SDK, including Free/Pro SDK access. The browser never receives the key. Train schedules are cached for 6 hours, searches for 15 minutes and live records for 2 minutes in DynamoDB. Cached records retain their original upstream observation timestamp. SDK calls share an atomic 5,000-request budget across web tasks and workers, plus a conservative 100 requests per fixed 10-minute window. Cache hits do not consume that budget; failed SDK attempts do. Provider dashboard usage may differ because the SDK also has its own cache.

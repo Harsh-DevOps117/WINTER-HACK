@@ -22,5 +22,6 @@ locals {
   secrets = {
     RAILKIT_API_KEY = "${local.prefix}:ssm:${var.region}:${local.account}:parameter${local.parameter_prefix}/railkit-api-key"
     SESSION_SECRET  = "${local.prefix}:ssm:${var.region}:${local.account}:parameter${local.parameter_prefix}/session-secret"
+    GROQ_API_KEY    = "${local.prefix}:ssm:${var.region}:${local.account}:parameter${local.parameter_prefix}/groq-api-key"
   }
 }

@@ -85,3 +85,16 @@ variable "monitor_interval_seconds" {
     error_message = "Choose a supported polling interval in seconds."
   }
 }
+variable "assistant_enabled" {
+  type        = bool
+  default     = true
+  description = "Let the web app read the Groq API key from SSM at <parameter prefix>/groq-api-key for the AI assistant."
+}
+variable "groq_model" {
+  type    = string
+  default = "openai/gpt-oss-120b"
+  validation {
+    condition     = can(regex("^[a-z0-9./_-]{3,80}$", var.groq_model))
+    error_message = "Use a Groq model ID such as openai/gpt-oss-120b."
+  }
+}

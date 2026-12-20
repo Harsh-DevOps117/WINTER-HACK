@@ -57,7 +57,7 @@ resource "aws_iam_role_policy" "web" {
     { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"], Resource = [aws_dynamodb_table.journeys.arn, "${aws_dynamodb_table.journeys.arn}/index/admin"] },
     { Effect = "Allow", Action = ["sns:CreateTopic", "sns:Subscribe", "sns:GetSubscriptionAttributes", "sns:ListSubscriptionsByTopic"], Resource = ["${local.prefix}:sns:${var.region}:${local.account}:${local.name}-user-*"] },
     { Effect = "Allow", Action = ["cognito-idp:AdminListGroupsForUser"], Resource = aws_cognito_user_pool.travellers.arn },
-    { Effect = "Allow", Action = ["ssm:GetParameters", "ssm:GetParameter"], Resource = concat([local.secrets.SESSION_SECRET], var.railkit_enabled ? [local.secrets.RAILKIT_API_KEY] : []) }
+    { Effect = "Allow", Action = ["ssm:GetParameters", "ssm:GetParameter"], Resource = concat([local.secrets.SESSION_SECRET], var.railkit_enabled ? [local.secrets.RAILKIT_API_KEY] : [], var.assistant_enabled ? [local.secrets.GROQ_API_KEY] : []) }
   ] })
 }
 resource "aws_ecs_cluster" "web" {
@@ -92,6 +92,8 @@ resource "aws_ecs_express_gateway_service" "web" {
         RAILKIT_REQUEST_BUDGET   = tostring(var.railkit_request_budget)
         RAILKIT_BUDGET_CYCLE     = var.railkit_budget_cycle
         MONITOR_INTERVAL_SECONDS = tostring(var.monitor_interval_seconds)
+        GROQ_SECRET_PARAMETER    = var.assistant_enabled ? "${local.parameter_prefix}/groq-api-key" : ""
+        GROQ_MODEL               = var.groq_model
       }
       content {
         name  = environment.key

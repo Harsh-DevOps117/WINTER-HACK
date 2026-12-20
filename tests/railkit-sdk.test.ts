@@ -19,6 +19,8 @@ function fixtureSdk(overrides: Partial<RailkitSdk> = {}): RailkitSdk {
     trackTrain: result,
     searchTrainBetweenStations: result,
     liveAtStation: result,
+    stationRoutes: result as unknown as RailkitSdk["stationRoutes"],
+    stationsByName: result,
     ...overrides,
   };
 }

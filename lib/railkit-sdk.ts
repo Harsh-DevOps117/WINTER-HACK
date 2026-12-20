@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export type RailkitOperation = "info" | "live" | "search" | "station";
+export type RailkitOperation =
+  "info" | "live" | "search" | "station" | "route" | "stations";
 export type RailkitSdk = Pick<
   typeof import("railkit"),
   | "configure"
@@ -8,6 +9,8 @@ export type RailkitSdk = Pick<
   | "trackTrain"
   | "searchTrainBetweenStations"
   | "liveAtStation"
+  | "stationRoutes"
+  | "stationsByName"
 >;
 export class ProviderError extends Error {
   constructor(
@@ -73,7 +76,11 @@ export function createSdkTransport(options: {
               ? sdk.trackTrain(args[0], args[1])
               : operation === "search"
                 ? sdk.searchTrainBetweenStations(args[0], args[1], args[2])
-                : sdk.liveAtStation(args[0], 8);
+                : operation === "route"
+                  ? sdk.stationRoutes(args[0], args[1])
+                  : operation === "stations"
+                    ? sdk.stationsByName(args[0])
+                    : sdk.liveAtStation(args[0], 8);
         const raw = await Promise.race([
           request,
           new Promise<never>((_, reject) => {

@@ -59,7 +59,7 @@ try {
   );
   const landing = await home.text();
   assert.ok(
-    landing.includes("make your connection."),
+    landing.includes("Make every connection."),
     "/ did not render the landing page",
   );
   assert.ok(
@@ -74,7 +74,7 @@ try {
   const alerts = await (await fetch(`${base}/alerts`)).text();
   assert.ok(
     alerts.includes("NEXT_REDIRECT;replace;/login") &&
-      !alerts.includes("make your connection."),
+      !alerts.includes("Make every connection."),
     "signed-out workspace pages should still send visitors to sign in",
   );
   console.log(
