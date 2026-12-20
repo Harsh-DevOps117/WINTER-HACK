@@ -228,9 +228,9 @@ export async function answer(
       reply:
         engine === "groq" &&
         meaning.reply &&
-        !misreadsNotStarted(meaning.reply, ctx.journeys)
+        !misreadsNotStarted(meaning.reply, ctx.journeys, now)
           ? meaning.reply
-          : statusReply(ctx.journeys),
+          : statusReply(ctx.journeys, now),
       action: ctx.journeys
         ? { href: "/", label: "Open your overview" }
         : undefined,

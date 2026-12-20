@@ -167,7 +167,7 @@ test("a journey that has not started is described as not started, never stale", 
   assert.equal(f.firstTrainLeaves, "23 Dec, 15:15");
   assert.equal(f.liveChecksBegin, "23 Dec, 15:05");
   assert.equal(
-    statusReply([j]),
+    statusReply([j], now),
     "Pune → Nashik Road: not started yet. Your first train leaves on 23 Dec at 15:15, and live checks begin at 15:05.",
   );
 });
@@ -179,17 +179,24 @@ test("a model reply calling a not-started trip stale is replaced, a real stale w
     misreadsNotStarted(
       "We can't tell right now – the live data is missing or stale.",
       [pending],
+      now,
     ),
     true,
   );
   assert.equal(
-    misreadsNotStarted("Data purana hai, abhi bata nahi sakte.", [pending]),
+    misreadsNotStarted(
+      "Data purana hai, abhi bata nahi sakte.",
+      [pending],
+      now,
+    ),
     true,
   );
   assert.equal(
-    misreadsNotStarted("Not started yet: your train leaves 23 Dec at 15:15.", [
-      pending,
-    ]),
+    misreadsNotStarted(
+      "Not started yet: your train leaves 23 Dec at 15:15.",
+      [pending],
+      now,
+    ),
     false,
   );
   // Under way and genuinely stale: the warning stands.
@@ -205,7 +212,38 @@ test("a model reply calling a not-started trip stale is replaced, a real stale w
   assert.equal(underWay.decision.stale, true);
   assert.equal(underWay.decision.pending, false);
   assert.equal(
-    misreadsNotStarted("The live data is missing or stale.", [underWay]),
+    misreadsNotStarted("The live data is missing or stale.", [underWay], now),
     false,
+  );
+});
+
+test("answers use the connection as it stands now, not an older stored decision", () => {
+  const now = new Date("2026-12-21T02:00:00+05:30");
+  const fresh = notStartedJourney(now);
+  // Saved before `pending` existed: an unknown status with stale data.
+  const stored: Journey = {
+    ...fresh,
+    decision: {
+      ...fresh.decision,
+      status: "uncertain",
+      stale: true,
+      pending: undefined,
+      reason:
+        "Train updates are missing or over 8 minutes old. We cannot reliably assess this connection.",
+    },
+  };
+  const facts = JSON.parse(journeyFacts([stored], now)) as {
+    journeys: Record<string, unknown>[];
+  };
+  assert.equal(facts.journeys[0].status, "Not started yet");
+  assert.equal(facts.journeys[0].dataIsStale, false);
+  assert.match(statusReply([stored], now), /not started yet/);
+  assert.equal(
+    misreadsNotStarted(
+      "Your connection is currently marked as Waiting for updates and the live data is stale.",
+      [stored],
+      now,
+    ),
+    true,
   );
 });
