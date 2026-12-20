@@ -16,9 +16,16 @@ test("landing page explains the product and links into the app", async ({
   ).toHaveAttribute("href", "/login");
   for (const name of ["Map", "Ask", "Reliability", "FAQ"])
     await expect(
-      page.getByRole("navigation").getByRole("link", { name, exact: true }),
+      page
+        .getByRole("navigation", { name: "Fog Mode" })
+        .getByRole("link", { name, exact: true }),
     ).toBeVisible();
   await expect(page.getByRole("figure", { name: /Route map/ })).toBeVisible();
+  await page.waitForTimeout(1500);
+  // Audit the torn-poster footer once it has assembled, not while it is hidden.
+  const footer = page.locator("footer.tpf");
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer).toHaveClass(/\bs3\b/);
   await page.waitForTimeout(1500);
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa"])
@@ -101,4 +108,27 @@ test("snowfall runs by default and stops when reduced motion is requested", asyn
   await expect(calm.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(calm.locator("[data-snow]")).toBeHidden();
   await context.close();
+});
+
+test("footer hands an email to sign-up without putting it in the URL", async ({
+  page,
+}) => {
+  await page.goto("/welcome");
+  const footer = page.locator("footer.tpf");
+  await footer.scrollIntoViewIfNeeded();
+  await expect(
+    footer.getByRole("link", { name: "Source on GitHub" }),
+  ).toHaveAttribute("href", "https://github.com/Harsh-DevOps117/WINTER-HACK");
+  const field = footer.getByLabel(
+    "Get an email the moment your change is at risk",
+  );
+  await field.fill("not-an-email");
+  await footer.getByRole("button", { name: "Continue to sign up" }).click();
+  await expect(footer.getByRole("status")).toHaveText("check that email");
+  await field.fill("traveller@example.com");
+  await footer.getByRole("button", { name: "Continue to sign up" }).click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page.getByLabel("Email address")).toHaveValue(
+    "traveller@example.com",
+  );
 });

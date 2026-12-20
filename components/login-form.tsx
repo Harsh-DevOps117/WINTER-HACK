@@ -9,6 +9,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { accountAction, type AccountFormState } from "@/app/account/actions";
+import { SIGNUP_EMAIL_KEY } from "@/lib/signup-handoff";
 export function LoginForm({
   demo = false,
   initialStep = "signin",
@@ -26,7 +27,19 @@ export function LoginForm({
   useEffect(() => {
     if (state.step) setStep(state.step);
   }, [state]);
-  const email = state.email || "";
+  // The landing footer hands an address over in session storage, never in the URL.
+  const [handoff, setHandoff] = useState("");
+  useEffect(() => {
+    if (initialStep !== "signup") return;
+    try {
+      const saved = sessionStorage.getItem(SIGNUP_EMAIL_KEY) ?? "";
+      sessionStorage.removeItem(SIGNUP_EMAIL_KEY);
+      if (saved.length <= 254) setHandoff(saved);
+    } catch {
+      // Storage can be unavailable in private modes; the field just starts empty.
+    }
+  }, [initialStep]);
+  const email = state.email || handoff;
   const verification = step === "verify" || step === "reset";
   return (
     <>

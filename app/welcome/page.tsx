@@ -4,7 +4,6 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import {
   ArrowRight,
-  ArrowUpRight,
   BellRing,
   CalendarClock,
   Footprints,
@@ -15,7 +14,6 @@ import {
   Mic,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   TrainFront,
 } from "lucide-react";
 import { verify } from "@/lib/session";
@@ -23,6 +21,7 @@ import { aiConfigured } from "@/lib/assistant";
 import { approximatePath } from "@/lib/route-path";
 import { Assistant } from "@/components/assistant";
 import { RouteMap } from "@/components/route-map";
+import { SiteFooter } from "@/components/site-footer";
 import s from "./landing.module.css";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +31,6 @@ export const metadata: Metadata = {
     "Fog Mode watches both trains of a two-leg journey, shows where the change happens on a map, answers questions in English or Hindi, and emails you only when the connection is genuinely at risk.",
 };
 
-const REPO = "https://github.com/Harsh-DevOps117/WINTER-HACK";
 
 function Wordmark({ light = false }: { light?: boolean }) {
   return (
@@ -595,7 +593,7 @@ export default async function Page() {
         </ul>
       </section>
 
-      <section className={s.feature} aria-labelledby="aws-title">
+      <section id="aws" className={s.feature} aria-labelledby="aws-title">
         <h2 id="aws-title">Serverless where it counts.</h2>
         <p className={s.sub}>
           Each traveller gets their own encrypted SNS topic, so an alert can
@@ -643,78 +641,7 @@ export default async function Page() {
         </div>
       </section>
 
-      <footer className={s.footer}>
-        <p className={s.footTag}>
-          <Sparkles size={14} aria-hidden="true" /> Made for the connections
-          that matter
-        </p>
-        <Wordmark />
-        <p>
-          Train data via RailKit. Not affiliated with Indian Railways. Always
-          confirm at the station.
-        </p>
-        <a href={REPO} className={s.footLink}>
-          Source on GitHub <ArrowUpRight size={14} aria-hidden="true" />
-        </a>
-        <svg
-          className={s.scene}
-          viewBox="0 0 1440 220"
-          preserveAspectRatio="xMidYMax slice"
-          aria-hidden="true"
-        >
-          <path
-            d="M0 150 C 180 96 300 110 460 138 C 620 166 760 92 940 104 C 1120 116 1260 150 1440 120 L1440 220 L0 220 Z"
-            fill="#dde9f8"
-          />
-          <path
-            d="M0 176 C 220 140 420 150 620 168 C 820 186 1040 140 1240 150 C 1340 155 1400 162 1440 160 L1440 220 L0 220 Z"
-            fill="#eef5fd"
-          />
-          {[120, 168, 1090, 1150, 1210, 1320].map((x, i) => (
-            <g key={x} transform={`translate(${x} ${i % 2 ? 128 : 136})`}>
-              <path d="M0 40 L14 0 L28 40 Z" fill="#a9c2e2" />
-              <path d="M7 20 L14 0 L21 20 Z" fill="#fff" />
-            </g>
-          ))}
-          <rect x="0" y="186" width="1440" height="34" fill="#f8fbff" />
-          <line
-            x1="0"
-            y1="186"
-            x2="1440"
-            y2="186"
-            stroke="#9eb6d4"
-            strokeWidth="2"
-          />
-          <g className={s.train}>
-            {[0, 76, 152].map((x) => (
-              <g key={x} transform={`translate(${x} 150)`}>
-                <rect width="70" height="30" rx="6" fill="#1f74dc" />
-                <rect y="24" width="70" height="6" fill="#155bc0" />
-                {[8, 26, 44].map((wx) => (
-                  <rect
-                    key={wx}
-                    x={wx}
-                    y="7"
-                    width="12"
-                    height="9"
-                    rx="2"
-                    fill="#d6e9ff"
-                  />
-                ))}
-                <circle cx="16" cy="33" r="4" fill="#12355f" />
-                <circle cx="54" cy="33" r="4" fill="#12355f" />
-              </g>
-            ))}
-            <g transform="translate(228 146)">
-              <path d="M0 4 Q0 0 6 0 H44 Q64 2 70 22 V34 H0 Z" fill="#1f74dc" />
-              <rect x="8" y="9" width="16" height="10" rx="2" fill="#d6e9ff" />
-              <rect y="28" width="70" height="6" fill="#155bc0" />
-              <circle cx="16" cy="37" r="4" fill="#12355f" />
-              <circle cx="52" cy="37" r="4" fill="#12355f" />
-            </g>
-          </g>
-        </svg>
-      </footer>
+      <SiteFooter className={s.footer} cta={primary} signedIn={signedIn} />
     </div>
   );
 }
