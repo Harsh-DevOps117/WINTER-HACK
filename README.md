@@ -8,7 +8,7 @@ Two trains. One less worry. Fog Mode watches a two-leg train journey, makes unce
 
 The deployed app supports real accounts and private journeys. Live train search and automated risk emails remain disabled until a the SDK key is configured and provider/delivery checks pass.
 
-[Verified deployment results and remaining limits](docs/deployment-verification.md).
+[Verified SDK deployment results and remaining limits](docs/railkit-sdk-verification.md).
 
 ## Run locally
 
@@ -131,7 +131,7 @@ Local demo storage uses atomic JSON writes serialized within one process in `.da
 
 The production web app uses ECS Express Mode for managed HTTPS and Next.js standalone SSR. Terraform provisions Cognito, DynamoDB, EventBridge Scheduler, Lambda, SNS, ECR, roles and GitHub OIDC. GitHub Actions runs checks on pull requests and deploys successful `main` commits using short-lived AWS credentials.
 
-See [the deployment guide](docs/deployment.md) for the pipeline, repository variables, remote state, initial setup, costs and rollback. Hosting has ongoing Fargate/load-balancer charges. Live train polling remains disabled until valid RailKit SDK access is configured and verified. No train API credential is included in the repository.
+See [the deployment guide](docs/deployment.md) for the pipeline, repository variables, remote state, initial setup, costs and rollback. Hosting has ongoing Fargate/load-balancer charges. The current deployment has verified SDK access and enabled five-minute polling. New deployments keep provider access and monitoring off until explicitly configured. No train API credential is included in the repository.
 
 ## RailKit
 

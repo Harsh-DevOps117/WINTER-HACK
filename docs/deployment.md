@@ -79,6 +79,8 @@ python3 scripts/terraform-profile.py fog-mode-live -chdir=terraform apply tfplan
 
 ## Train data and delivery
 
+The current deployment has SDK search and five-minute monitoring enabled; see [verified SDK results](railkit-sdk-verification.md). The following defaults describe a fresh deployment.
+
 **Deployment does not imply live train monitoring is enabled.** The deployed scheduler starts disabled and the web uses `TRAIN_PROVIDER=disabled` until a valid RailKit SDK key is configured. Account signup, real verification emails, login, private journey storage and user preferences can work independently. Do not advertise real connection warnings until the provider and end-to-end SNS delivery have been checked.
 
 Store the provider key in `/fog-mode/dev/railkit-api-key` as an SSM SecureString using the hidden prompt in `scripts/configure-secrets.py --profile fog-mode-live --expected-account-id YOUR_ACCOUNT_ID`. The script preserves the web session secret unless `--rotate-session-secret` is explicitly supplied. Set `railkit_request_budget=5000`, `railkit_budget_cycle` to the actual billing cycle, and `monitor_interval_seconds=300`. The shared budget does not auto-reset; update the cycle only after actual provider renewal. Confirm the plan and then set `railkit_enabled=true` for SDK search and scoped provider-secret access, and `monitoring_enabled=true` for scheduled checks. Search and monitor both need this credential. Never put keys in GitHub variables, client JavaScript or Terraform values.
@@ -113,3 +115,5 @@ npx tsx scripts/check-railkit.ts 12124 --live --search
 ```
 
 This uses the stored key without printing it. It checks a real train route, source-reported live timestamp, a two-leg search and repeated-read caching. It consumes a small number of provider requests. The admin system view shows the app-side budget counter. This is not a replacement for the provider's billing dashboard.
+
+After replacing an existing RailKit key in SSM, redeploy the web image and both workers so their cached SDK configuration reloads the key.

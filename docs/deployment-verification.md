@@ -1,5 +1,7 @@
 # Deployment verification — 20 December 2026
 
+This is the initial hosting snapshot. For the subsequent SDK activation and live-data checks, see [RailKit SDK verification](railkit-sdk-verification.md).
+
 Application commit: `c6c34b6091325698f1bb85cb96ef1fccba2c1339`.
 
 The linked GitHub Actions run completed successfully: both checks and deployment passed. The expected image is the only active web revision, one desired task is running, and public HTTPS health/login/signup checks passed. The post-release Terraform plan reports no changes.
