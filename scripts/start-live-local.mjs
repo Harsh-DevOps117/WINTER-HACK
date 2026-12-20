@@ -45,10 +45,21 @@ if (identity.Account !== values["expected-account-id"])
     `Profile uses account ${identity.Account}; expected ${values["expected-account-id"]}. No server was started.`,
   );
 const outputs = JSON.parse(
-  execFileSync(values.terraform, ["-chdir=terraform", "output", "-json"], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }),
+  execFileSync(
+    "python3",
+    [
+      "scripts/terraform-profile.py",
+      values.profile,
+      "-chdir=terraform",
+      "output",
+      "-json",
+    ],
+    {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, TERRAFORM_BIN: values.terraform },
+    },
+  ),
 );
 const poolId = outputs.cognito_user_pool_id?.value;
 const clientId = outputs.cognito_client_id?.value;

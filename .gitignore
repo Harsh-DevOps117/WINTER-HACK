@@ -14,5 +14,9 @@ playwright-report/
 terraform/tfplan*
 terraform/*.plan
 
-# Generated collaboration handoff archives
-/handoff/
+**/.terraform/
+**/*.tfstate*
+**/*.tfvars
+**/*.tfplan
+**/tfplan*
+**/*.backend.hcl

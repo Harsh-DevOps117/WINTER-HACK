@@ -77,7 +77,7 @@ resource "aws_sns_topic" "alerts" {
 resource "aws_sns_topic_policy" "alerts" {
   arn = aws_sns_topic.alerts.arn
   policy = jsonencode({ Version = "2012-10-17", Statement = [
-    { Sid = "AccountAccess", Effect = "Allow", Principal = { AWS = "${local.prefix}:iam::${local.account}:root" }, Action = "SNS:*", Resource = aws_sns_topic.alerts.arn },
+    { Sid = "AccountAccess", Effect = "Allow", Principal = { AWS = "${local.prefix}:iam::${local.account}:root" }, Action = "SNS:Publish", Resource = aws_sns_topic.alerts.arn },
     { Sid = "CloudWatchAlarms", Effect = "Allow", Principal = { Service = "cloudwatch.amazonaws.com" }, Action = "SNS:Publish", Resource = aws_sns_topic.alerts.arn, Condition = { StringEquals = { "aws:SourceAccount" = local.account } } }
   ] })
 }
@@ -122,7 +122,7 @@ resource "aws_iam_role_policy" "notify" {
     { Effect = "Allow", Action = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator"], Resource = aws_dynamodb_table.journeys.stream_arn },
     { Effect = "Allow", Action = ["dynamodb:ListStreams"], Resource = "*" },
     { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:UpdateItem"], Resource = aws_dynamodb_table.journeys.arn },
-    { Effect = "Allow", Action = ["sns:Publish", "sns:GetSubscriptionAttributes", "sns:ListSubscriptionsByTopic"], Resource = ["${local.prefix}:sns:${var.region}:${local.account}:${local.name}-user-*", "${local.prefix}:sns:${var.region}:${local.account}:${local.name}-user-*:*"] },
+    { Effect = "Allow", Action = ["sns:Publish", "sns:GetSubscriptionAttributes", "sns:ListSubscriptionsByTopic"], Resource = ["${local.prefix}:sns:${var.region}:${local.account}:${local.name}-user-*"] },
     { Effect = "Allow", Action = ["kms:Decrypt", "kms:GenerateDataKey"], Resource = aws_kms_key.notifications.arn },
     { Effect = "Allow", Action = ["sqs:SendMessage"], Resource = aws_sqs_queue.failures.arn },
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.lambda["notify"].arn}:*" }
@@ -138,7 +138,7 @@ resource "aws_lambda_function" "worker" {
   source_code_hash               = data.archive_file.worker[each.key].output_base64sha256
   timeout                        = each.key == "monitor" ? 150 : 30
   memory_size                    = 256
-  reserved_concurrent_executions = each.key == "monitor" ? 1 : 2
+  reserved_concurrent_executions = -1
   environment {
     variables = {
       DATA_MODE                = "aws"
@@ -176,7 +176,7 @@ resource "aws_iam_role" "scheduler" {
 resource "aws_iam_role_policy" "scheduler" {
   role = aws_iam_role.scheduler.id
   policy = jsonencode({ Version = "2012-10-17", Statement = [
-    { Effect = "Allow", Action = "lambda:InvokeFunction", Resource = aws_lambda_function.worker["monitor"].arn },
+    { Effect = "Allow", Action = "lambda:InvokeFunction", Resource = "${local.prefix}:lambda:${var.region}:${local.account}:function:${local.name}-monitor" },
     { Effect = "Allow", Action = "sqs:SendMessage", Resource = aws_sqs_queue.failures.arn }
   ] })
 }

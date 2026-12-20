@@ -14,7 +14,7 @@ run "safe_defaults" {
     error_message = "Journey and identity data must be protected from accidental deletion."
   }
   assert {
-    condition     = length(aws_apprunner_service.web) == 0 && length(aws_sns_topic_subscription.email) == 0
+    condition     = length(aws_ecs_express_gateway_service.web) == 0 && length(aws_sns_topic_subscription.email) == 0
     error_message = "Default configuration must not launch a web instance or configure a shared customer recipient."
   }
   assert {
@@ -46,7 +46,7 @@ run "web_and_operations_configuration" {
     monitoring_enabled = true
   }
   assert {
-    condition     = length(aws_apprunner_service.web) == 1 && length(aws_sns_topic_subscription.email) == 1 && endswith(aws_sns_topic.alerts.name, "-operations")
+    condition     = length(aws_ecs_express_gateway_service.web) == 1 && length(aws_sns_topic_subscription.email) == 1 && endswith(aws_sns_topic.alerts.name, "-operations")
     error_message = "Optional operator email must receive infrastructure alarms on the operations topic only."
   }
 }
